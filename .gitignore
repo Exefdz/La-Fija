@@ -5,3 +5,4 @@ data/cuotas_debug/
 __pycache__/
 *.pyc
 data/cuotas.js
+web/
