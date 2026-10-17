@@ -1193,6 +1193,7 @@ if(!st.pid){
   st.pid = top && top.p;
 }
 initFinder(); initComparador(); initPartidos(); syncTypes();
+if(!CQ){ const b=document.querySelector('.tabs button[data-v="comparador"]'); if(b) b.style.display='none'; }
 if(st.pid) setPlayer(st.pid);
 })();
 </script>
