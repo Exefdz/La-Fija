@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Fija · Props NBA</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#020a0a;color:#fff;font-family:"Plus Jakarta Sans",system-ui,Arial,sans-serif}
+.bg{position:fixed;inset:0;background:url(fondo.jpg) center right/cover no-repeat}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(2,10,10,.95) 0%,rgba(2,10,10,.75) 40%,rgba(2,10,10,.05) 75%)}
+main{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:48px 7vw;max-width:720px}
+.chip{align-self:flex-start;font-size:13px;font-weight:700;padding:7px 14px;border-radius:999px;background:rgba(47,240,208,.14);color:#7ffbe9;border:1px solid rgba(47,240,208,.35)}
+h1{font-size:clamp(56px,10vw,112px);line-height:.95;margin:20px 0 16px;font-weight:800;letter-spacing:-.045em;background:linear-gradient(135deg,#fff 35%,#8bfff0 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{font-size:clamp(16px,2vw,20px);line-height:1.5;color:#cbe9e5;margin:0 0 32px;max-width:460px;font-weight:500}
+a.btn{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:17px;color:#03403a;padding:16px 30px;border-radius:999px;background:linear-gradient(135deg,#8bfff0 0%,#2ff0d0 45%,#00c9b7 100%);box-shadow:0 12px 30px rgba(0,201,183,.45);transition:transform .15s}
+a.btn:hover{transform:translateY(-2px)}
+small{margin-top:18px;color:#8fb3ae;font-size:13px}
+@media (max-width:700px){.bg{background-position:70% center}.bg::after{background:linear-gradient(0deg,rgba(2,10,10,.97) 35%,rgba(2,10,10,.4) 100%)}main{justify-content:flex-end;padding:32px 22px 48px}}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<main>
+  <span class="chip">Props NBA</span>
+  <h1>La Fija</h1>
+  <p>Las líneas que se vienen cumpliendo, jugador por jugador y partido por partido.</p>
+  <a class="btn" href="https://la-fija.fijeza.workers.dev/">Entrar
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  <small>Acceso solo por invitación.</small>
+</main>
+</body>
+</html>
