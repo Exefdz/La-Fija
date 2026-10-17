@@ -1,0 +1,6 @@
+# Nunca subir: clave y archivos internos
+config_cuotas.txt
+data/cache/
+data/cuotas_debug/
+__pycache__/
+*.pyc

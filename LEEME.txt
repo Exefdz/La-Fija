@@ -1,0 +1,79 @@
+NBA PROPS LOCAL
+================
+
+Tu propio "props.cash / Statz" en la PC. Datos oficiales de stats.nba.com
+(libreria gratuita nba_api, de GitHub). No necesita clave ni cuenta.
+
+
+PRIMERA VEZ (una sola vez)
+--------------------------
+1. Instala Python desde https://www.python.org/downloads/
+   IMPORTANTE: en la primera pantalla del instalador tilda la casilla
+   "Add python.exe to PATH" antes de darle a Install.
+2. Doble clic en  instalar.bat  y espera que diga "Listo".
+3. Doble clic en  actualizar.bat
+   La primera vez tarda 1 o 2 minutos porque baja toda la temporada pasada.
+   Al terminar se abre el dashboard solo.
+
+
+EL DIA A DIA
+------------
+- Despues de cada partido (o a la manana): doble clic en actualizar.bat.
+  Tarda unos segundos: la temporada pasada ya queda guardada y solo
+  vuelve a bajar la actual. Despues apreta F5 en el dashboard.
+- Noche de partidos: dejá abierto  actualizar_cada_30_min.bat  y se
+  actualiza solo cada media hora (cerra la ventana para frenarlo).
+- Para abrir el dashboard sin actualizar: doble clic en index.html.
+  Si no se abre con Chrome: clic derecho > Abrir con > Google Chrome.
+  Tip: guardalo en favoritos de Chrome.
+
+
+QUE TIENE
+---------
+Vista Jugador
+- Barras partido a partido (verde = paso la linea, rojo = no paso).
+- Linea ajustable: escribila, usa + y -, o hace clic en el grafico.
+- Over / Under.
+- Hit rate L5, L10, L15, L20, temporada actual, temporada pasada y H2H.
+- Minutos de cada partido debajo de cada barra, y tendencia de minutos.
+- Pretemporada marcada con rayas y la etiqueta PRE.
+- Filtros: tipo de partido (pretemporada / regular / playoffs),
+  local o visitante, minutos minimos, y rival para el H2H.
+- Proximo rival y cuanto le permite ese rival a jugadores de su posicion
+  (ranking 1 = el que mas permite).
+- Tabla partido a partido con todas las estadisticas.
+
+Buscador de props
+- Elegi un dia del calendario y te muestra solo los jugadores que juegan.
+- Filtra por estadistica, linea, over/under, muestra, hit minimo y minutos.
+- Clic en un jugador para abrir su grafico con esa linea.
+
+
+COMPARADOR DE CUOTAS
+--------------------
+- Tu clave de OddsPapi va en config_cuotas.txt (linea CLAVE=...).
+- Doble clic en actualizar_cuotas.bat para bajar las cuotas de los
+  partidos de las proximas 30 horas. Cada corrida gasta unas 3 consultas
+  mas una por partido; el plan gratis trae unas 250 por mes, asi que
+  conviene correrlo una vez por dia, unas horas antes de los partidos.
+  Al final te dice cuantas consultas llevas en el mes.
+- Pestaña "Comparador de cuotas":
+  * Mejor cuota de cada lado marcada en verde.
+  * Cuota justa: la cuota sin el margen de la casa (promedio o Pinnacle).
+  * Valor %: cuanto paga de mas una cuota contra la justa.
+  * Hit L10: cuantas veces paso over / under esa linea en sus ultimos 10.
+  * Lineas distintas entre casas y surebets.
+  * Clic en una fila para abrir el grafico del jugador con esa linea.
+- En la vista Jugador aparecen las lineas de cada casa arriba del grafico;
+  clic en una para usar esa linea.
+
+
+SI ALGO FALLA
+-------------
+- "python no se reconoce": reinstala Python tildando "Add python.exe to PATH".
+- La NBA a veces tarda o corta: el script reintenta solo. Si falla todo,
+  espera unos minutos y volve a correrlo.
+- Para bajar todo de cero:  abri una consola en esta carpeta y corre
+  python actualizar.py --todo
+- Si actualizar_cuotas no trae nada, mandale a Claude los archivos de la
+  carpeta data/cuotas_debug para ajustar el lector.
