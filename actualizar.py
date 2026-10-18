@@ -24,11 +24,42 @@ DATA = os.path.join(BASE, "data")
 CACHE = os.path.join(DATA, "cache")
 os.makedirs(CACHE, exist_ok=True)
 
+EN_LA_NUBE = bool(os.environ.get("CI"))   # True cuando corre solo en GitHub
+AR = timezone(timedelta(hours=-3))
+
+
+def pausa(msg="Enter para salir..."):
+    if not EN_LA_NUBE:
+        try:
+            input(msg)
+        except EOFError:
+            pass
+
+
+def ahora():
+    return datetime.now(AR).replace(tzinfo=None)
+
+
+def cargar_previos():
+    """Lee el datos.js anterior para no perder nada si la NBA no responde."""
+    ruta = os.path.join(DATA, "datos.js")
+    if not os.path.exists(ruta):
+        return None
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            txt = fh.read().strip()
+        return json.loads(txt[txt.index("=") + 1:].rstrip(";"))
+    except Exception:  # noqa
+        return None
+
+
+PREVIOS = None
+
 try:
     from nba_api.stats.endpoints import leaguegamelog, playerindex
 except ImportError:
     print("\n  Falta la librería nba_api. Corré primero 'instalar.bat' (o: pip install nba_api)\n")
-    input("Enter para salir...")
+    pausa()
     sys.exit(1)
 
 import requests
@@ -60,7 +91,8 @@ def temporada_menos(temp, n):
     return f"{y}-{str(y + 1)[-2:]}"
 
 
-def con_reintentos(func, desc, intentos=4):
+def con_reintentos(func, desc, intentos=None):
+    intentos = intentos or (2 if EN_LA_NUBE else 4)
     for i in range(1, intentos + 1):
         try:
             return func()
@@ -78,12 +110,12 @@ def bajar_logs(temporada, tipo_api):
             season=temporada,
             season_type_all_star=tipo_api,
             player_or_team_abbreviation="P",
-            timeout=60,
+            timeout=30 if EN_LA_NUBE else 60,
         )
         return r.get_normalized_dict()["LeagueGameLog"]
     filas = con_reintentos(_f, f"{temporada} {tipo_api}")
     time.sleep(PAUSA_ENTRE_CONSULTAS)
-    return filas or []
+    return filas  # None = no se pudo bajar
 
 
 def num(v):
@@ -128,8 +160,20 @@ COLUMNAS = ["pid", "team", "gid", "date", "opp", "home", "wl", "season", "type",
             "oreb", "dreb", "stl", "blk", "tov", "pf", "pm"]
 
 
+def previos_de(temporada, codigo=None):
+    if not PREVIOS:
+        return []
+    c = PREVIOS["cols"]
+    return [r for r in PREVIOS.get("logs", [])
+            if r[c.index("season")] == temporada and (codigo is None or r[c.index("type")] == codigo)]
+
+
 def temporada_completa(temporada, tipos, usar_cache, nombres, equipos):
     archivo = os.path.join(CACHE, f"{temporada}.json")
+    if usar_cache and not os.path.exists(archivo) and previos_de(temporada):
+        filas = previos_de(temporada)
+        print(f"  {temporada}: desde los datos anteriores ({len(filas)} filas)")
+        return filas
     if usar_cache and os.path.exists(archivo):
         with open(archivo, encoding="utf-8") as fh:
             c = json.load(fh)
@@ -142,6 +186,11 @@ def temporada_completa(temporada, tipos, usar_cache, nombres, equipos):
     for tipo_api in tipos:
         print(f"  Bajando {temporada} - {tipo_api}...")
         filas = bajar_logs(temporada, tipo_api)
+        if filas is None:
+            viejas = previos_de(temporada, TIPOS[tipo_api])
+            logs += viejas
+            print(f"    la NBA no respondió: mantengo los {len(viejas)} registros anteriores")
+            continue
         for f in filas:
             nom[int(f["PLAYER_ID"])] = f.get("PLAYER_NAME", "")
             if f.get("TEAM_ABBREVIATION"):
@@ -155,7 +204,7 @@ def temporada_completa(temporada, tipos, usar_cache, nombres, equipos):
 
 def bajar_indice_jugadores(temporada):
     def _f():
-        r = playerindex.PlayerIndex(season=temporada, timeout=60)
+        r = playerindex.PlayerIndex(season=temporada, timeout=30 if EN_LA_NUBE else 60)
         return r.get_normalized_dict()["PlayerIndex"]
     filas = con_reintentos(_f, f"índice de jugadores {temporada}")
     time.sleep(PAUSA_ENTRE_CONSULTAS)
@@ -318,9 +367,11 @@ def bajar_lesiones(jugadores):
 
 
 def main():
+    global PREVIOS
+    PREVIOS = cargar_previos()
     todo = "--todo" in sys.argv
     t0 = time.time()
-    actual = temporada_de(datetime.now())
+    actual = temporada_de(ahora())
     anteriores = [temporada_menos(actual, i) for i in range(1, TEMPORADAS_ANTERIORES + 1)]
     print(f"\n=== NBA Props Local | temporada actual {actual} ===\n")
 
@@ -340,7 +391,7 @@ def main():
             logs += res
 
     # Temporada actual (siempre se vuelve a bajar: así queda partido a partido)
-    mes = datetime.now().month
+    mes = ahora().month
     tipos = []
     if mes in (9, 10):
         tipos.append("Pre Season")
@@ -353,8 +404,12 @@ def main():
 
     if not logs:
         print("\n  No se pudo bajar nada. Revisá tu conexión a internet y probá de nuevo en unos minutos.")
-        input("Enter para salir...")
+        pausa()
         sys.exit(1)
+
+    if PREVIOS:
+        for k, v in PREVIOS.get("equipos", {}).items():
+            equipos.setdefault(k, v)
 
     # Posición y equipo actual de cada jugador
     print("  Bajando posiciones y planteles...")
@@ -381,9 +436,12 @@ def main():
         pid, fecha = r[0], r[3]
         if pid not in ultimo or fecha > ultimo[pid][0]:
             ultimo[pid] = (fecha, r[1])
+    viejos = {int(k): v for k, v in (PREVIOS or {}).get("jugadores", {}).items()}
     jugadores = {}
     for pid in set(r[0] for r in logs):
-        i = info.get(pid, {})
+        i = info.get(pid) or ({"pos": viejos[pid].get("p", ""), "num": viejos[pid].get("j", ""),
+                               "h": viejos[pid].get("h", ""), "nombre": viejos[pid].get("n", "")}
+                              if pid in viejos else {})
         equipo = ultimo[pid][1]
         if i.get("team") and ultimo[pid][0] < f"{actual[:4]}-09-01":
             equipo = i["team"]  # cambió de equipo en el receso y todavía no jugó
@@ -395,12 +453,20 @@ def main():
     print("  Bajando calendario...")
     calendario = bajar_calendario(set(k for k in equipos if len(k) == 3))
 
+    if not calendario and PREVIOS:
+        limite = (datetime.now(timezone.utc) - timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        calendario = [g for g in PREVIOS.get("calendario", []) if g.get("utc", "") >= limite]
+        print(f"    mantengo el calendario anterior ({len(calendario)} partidos)")
+
     print("  Bajando lesionados...")
     lesiones = bajar_lesiones(jugadores)
+    if not lesiones and PREVIOS and PREVIOS.get("lesiones"):
+        lesiones = PREVIOS["lesiones"]
+        print("    mantengo el reporte de lesionados anterior")
 
     datos = {
         "lesiones": lesiones,
-        "generado": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "generado": ahora().strftime("%Y-%m-%d %H:%M"),
         "temporada": actual,
         "anteriores": anteriores,
         "cols": COLUMNAS,
