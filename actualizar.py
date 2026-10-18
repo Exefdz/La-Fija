@@ -92,7 +92,7 @@ def temporada_menos(temp, n):
 
 
 def con_reintentos(func, desc, intentos=None):
-    intentos = intentos or (2 if EN_LA_NUBE else 4)
+    intentos = intentos or (1 if EN_LA_NUBE else 4)
     for i in range(1, intentos + 1):
         try:
             return func()
@@ -110,7 +110,7 @@ def bajar_logs(temporada, tipo_api):
             season=temporada,
             season_type_all_star=tipo_api,
             player_or_team_abbreviation="P",
-            timeout=30 if EN_LA_NUBE else 60,
+            timeout=20 if EN_LA_NUBE else 60,
         )
         return r.get_normalized_dict()["LeagueGameLog"]
     filas = con_reintentos(_f, f"{temporada} {tipo_api}")
@@ -204,7 +204,7 @@ def temporada_completa(temporada, tipos, usar_cache, nombres, equipos):
 
 def bajar_indice_jugadores(temporada):
     def _f():
-        r = playerindex.PlayerIndex(season=temporada, timeout=30 if EN_LA_NUBE else 60)
+        r = playerindex.PlayerIndex(season=temporada, timeout=20 if EN_LA_NUBE else 60)
         return r.get_normalized_dict()["PlayerIndex"]
     filas = con_reintentos(_f, f"índice de jugadores {temporada}")
     time.sleep(PAUSA_ENTRE_CONSULTAS)
@@ -366,6 +366,100 @@ def bajar_lesiones(jugadores):
     return salida
 
 
+def nkey(n):
+    n = unicodedata.normalize("NFD", n or "").encode("ascii", "ignore").decode().lower()
+    n = re.sub(r"[.'\-]", " ", n)
+    n = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", " ", n)
+    return " ".join(n.split())
+
+
+def completar_con_espn(logs, actual, nombres):
+    """Agrega los partidos que todavía no están, sacados de los box scores de ESPN."""
+    c_season, c_date = COLUMNAS.index("season"), COLUMNAS.index("date")
+    fechas_nba = {r[c_date] for r in logs if r[c_season] == actual}
+    desde = max(fechas_nba) if fechas_nba else f"{actual[:4]}-10-01"
+    d0 = datetime.strptime(desde, "%Y-%m-%d") + timedelta(days=1)
+    hoy = ahora()
+    if (hoy - d0).days > 14:
+        d0 = hoy - timedelta(days=14)
+    por_nombre = {}
+    for pid, n in nombres.items():
+        por_nombre.setdefault(nkey(n), pid)
+    for pid, j in ((PREVIOS or {}).get("jugadores") or {}).items():
+        por_nombre.setdefault(nkey(j.get("n")), int(pid))
+    tipo_map = {1: "PRE", 2: "REG", 3: "PO", 5: "PI"}
+    ua = {"User-Agent": HEADERS["User-Agent"]}
+    extra, nuevos = [], {}
+    dia = d0
+    while dia.date() <= hoy.date():
+        fecha = dia.strftime("%Y-%m-%d")
+        try:
+            sb = requests.get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+                              params={"dates": dia.strftime("%Y%m%d")}, headers=ua, timeout=30).json()
+        except Exception:  # noqa
+            dia += timedelta(days=1)
+            continue
+        for ev in sb.get("events", []):
+            try:
+                if not ev["status"]["type"].get("completed"):
+                    continue
+                comp = ev["competitions"][0]
+                cs = {c["homeAway"]: c for c in comp["competitors"]}
+                ab = {k: ESPN_A_NBA.get(v["team"]["abbreviation"], v["team"]["abbreviation"]) for k, v in cs.items()}
+                if fecha in fechas_nba:
+                    continue
+                codigo = tipo_map.get((ev.get("season") or {}).get("type"), "REG")
+                summ = requests.get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
+                                    params={"event": ev["id"]}, headers=ua, timeout=30).json()
+            except Exception:  # noqa
+                continue
+            for tp in (summ.get("boxscore") or {}).get("players", []):
+                eq = ESPN_A_NBA.get(tp["team"]["abbreviation"], tp["team"]["abbreviation"])
+                if eq not in ab.values():
+                    continue
+                local = 1 if eq == ab.get("home") else 0
+                rival = ab.get("away") if local else ab.get("home")
+                ganador = cs["home" if local else "away"].get("winner")
+                for st in tp.get("statistics", [])[:1]:
+                    labels = [str(x).upper() for x in (st.get("labels") or st.get("names") or [])]
+                    for a in st.get("athletes", []):
+                        if a.get("didNotPlay") or not a.get("stats"):
+                            continue
+                        v = dict(zip(labels, a["stats"]))
+
+                        def n1(k):
+                            try:
+                                return int(float(str(v.get(k, "0")).replace("+", "") or 0))
+                            except ValueError:
+                                return 0
+
+                        def par(k):
+                            x = str(v.get(k, "0-0")).split("-")
+                            try:
+                                return int(x[0]), int(x[1])
+                            except (ValueError, IndexError):
+                                return 0, 0
+                        mins = n1("MIN")
+                        if mins <= 0:
+                            continue
+                        fgm, fga = par("FG")
+                        f3m, f3a = par("3PT")
+                        ftm, fta = par("FT")
+                        nombre = (a.get("athlete") or {}).get("displayName", "")
+                        pid = por_nombre.get(nkey(nombre))
+                        if not pid:
+                            pid = 900000000 + int((a.get("athlete") or {}).get("id", 0) or 0)
+                            nuevos[pid] = nombre
+                        extra.append([pid, eq, "E" + str(ev["id"]), fecha, rival, local,
+                                      "W" if ganador else "L", actual, codigo, mins, n1("PTS"), n1("REB"),
+                                      n1("AST"), f3m, f3a, fgm, fga, ftm, fta, n1("OREB"), n1("DREB"),
+                                      n1("STL"), n1("BLK"), n1("TO"), n1("PF"), n1("+/-")])
+            time.sleep(0.3)
+        dia += timedelta(days=1)
+    nombres.update(nuevos)
+    return extra
+
+
 def main():
     global PREVIOS
     PREVIOS = cargar_previos()
@@ -401,6 +495,11 @@ def main():
         tipos += ["PlayIn", "Playoffs"]
     l, *_ = temporada_completa(actual, tipos, False, nombres, equipos)
     logs += l
+    print("  Completando con box scores de ESPN...")
+    extra = completar_con_espn(logs, actual, nombres)
+    if extra:
+        print(f"    {len(extra)} registros nuevos desde ESPN")
+    logs += extra
 
     if not logs:
         print("\n  No se pudo bajar nada. Revisá tu conexión a internet y probá de nuevo en unos minutos.")
