@@ -2,6 +2,8 @@ name: Actualizar cuotas
 
 on:
   schedule:
+    # 12:00 hora de Argentina: completa los partidos del día que vinieron flojos
+    - cron: "0 15 * * *"
     # 18:00 hora de Argentina: baja los partidos de esta noche y de mañana
     - cron: "0 21 * * *"
   workflow_dispatch:

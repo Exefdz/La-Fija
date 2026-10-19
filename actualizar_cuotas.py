@@ -316,7 +316,7 @@ def main():
     if cfg["PRETEMPORADA"].strip().lower() in ("si", "sí", "yes", "1"):
         torneos += [str(t) for t in cache["torneos"] if str(t) != str(cache["nba"])]
     d1 = datetime.fromtimestamp(ahora - 3 * 3600, timezone.utc).strftime("%Y-%m-%d")
-    d2 = datetime.fromtimestamp(ahora + HORAS_ADELANTE * 3600, timezone.utc).strftime("%Y-%m-%d")
+    d2 = datetime.fromtimestamp(ahora + (HORAS_ADELANTE + 24) * 3600, timezone.utc).strftime("%Y-%m-%d")
     if MODO == "v4":
         variantes = [("deporte", {"sportId": 11, "from": d1, "to": d2}),
                      ("torneo", {"from": d1, "to": d2}),
@@ -393,12 +393,15 @@ def main():
         elegidos = [i for i, f in enumerate(fx) if ahora - 600 <= a_epoch(f.get("startTime")) <= hasta]
         # Si un partido ya se bajó el día anterior con cuotas de tus casas, no se gasta otra consulta
         def ya_tiene(i):
+            # cuenta en serio solo si cada una de tus casas ya trae al menos 4 jugadores en ese partido
             pv = previas.get(fx[i]["fixtureId"])
-            return bool(pv) and any(r[7] for r in pv["props"])
+            if not pv:
+                return False
+            return all(len({r[0] for r in pv["props"] if r[4] == c}) >= 4 for c in principales)
         salteados = [i for i in elegidos if ya_tiene(i)]
         elegidos = [i for i in elegidos if i not in salteados]
         if salteados:
-            print(f"  {len(salteados)} partido(s) ya tenían cuotas de tus casas, no los vuelvo a bajar")
+            print(f"  {len(salteados)} partido(s) ya tenían cuotas completas de tus casas, no los vuelvo a bajar")
         disponibles = max(0, LIMITE_MENSUAL - contador() - consultas - 2)
         elegidos = elegidos[:min(MAX_PARTIDOS, disponibles)]
         print(f"  Automático: {len(elegidos)} partido(s) de las próximas {HORAS_AUTO} horas "
