@@ -1,0 +1,7 @@
+#!/bin/bash
+# Arma la carpeta que se publica (Cloudflare la ejecuta en cada actualización)
+set -e
+rm -rf web && mkdir -p web/data
+cp index.html web/
+cp data/datos.js web/data/
+[ -f data/cuotas.js ] && cp data/cuotas.js web/data/ || true

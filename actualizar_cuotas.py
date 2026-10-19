@@ -13,17 +13,28 @@ import sys
 import time
 from datetime import datetime, timezone
 
+EN_LA_NUBE = bool(os.environ.get("CI"))   # True cuando corre solo en GitHub
+
+
+def pausa(msg="Enter para salir..."):
+    if not EN_LA_NUBE:
+        try:
+            input(msg)
+        except EOFError:
+            pass
+
+
 try:
     import requests
 except ImportError:
     print("\n  Falta 'requests'. Corré instalar.bat\n")
-    input("Enter para salir...")
+    pausa()
     sys.exit(1)
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(BASE, "data")
-CACHE = os.path.join(DATA, "cache")
-DEBUG = os.path.join(DATA, "cuotas_debug")
+CACHE = os.path.join(DATA, "nube" if EN_LA_NUBE else "cache")
+DEBUG = "/tmp/cuotas_debug" if EN_LA_NUBE else os.path.join(DATA, "cuotas_debug")
 for d in (DATA, CACHE, DEBUG):
     os.makedirs(d, exist_ok=True)
 
@@ -31,7 +42,9 @@ API = {"v4": "https://api.oddspapi.io/v4", "v5": "https://v5.oddspapi.io/en"}
 RUTAS = {"v4": {"odds": "odds"}, "v5": {"odds": "fixtures/odds"}}
 MODO = None                  # se detecta solo: v4 (claves gratis) o v5
 HORAS_ADELANTE = 30          # partidos que empiezan dentro de las próximas N horas
-LIMITE_MENSUAL = 250         # plan gratis (aprox.)
+LIMITE_MENSUAL = int(os.environ.get("LIMITE_MENSUAL", "250"))   # plan gratis (aprox.)
+MAX_PARTIDOS = int(os.environ.get("MAX_PARTIDOS", "7"))          # por corrida automática
+HORAS_AUTO = int(os.environ.get("HORAS_AUTO", "16"))             # partidos que empiezan en las próximas N horas
 consultas = 0
 
 
@@ -45,9 +58,16 @@ def leer_config():
                 if "=" in linea and not linea.strip().startswith("#"):
                     k, v = linea.split("=", 1)
                     cfg[k.strip().upper()] = v.strip()
+    for k in ("CASAS", "PRINCIPALES", "PRETEMPORADA"):
+        if os.environ.get(k):
+            cfg[k] = os.environ[k]
+    if os.environ.get("ODDSPAPI_KEY"):
+        cfg["CLAVE"] = os.environ["ODDSPAPI_KEY"]
+    if EN_LA_NUBE:
+        cfg["PARTIDOS"] = "auto"
     if not cfg["CLAVE"] or "PEGAR" in cfg["CLAVE"].upper():
         print("\n  Falta tu clave de OddsPapi en config_cuotas.txt (línea CLAVE=...)\n")
-        input("Enter para salir...")
+        pausa()
         sys.exit(1)
     cfg["CASAS"] = [c.strip().lower() for c in re.split(r"[,\s]+", cfg["CASAS"]) if c.strip()]
     cfg["PRINCIPALES"] = [c.strip().lower() for c in re.split(r"[,\s]+", cfg["PRINCIPALES"]) if c.strip()]
@@ -248,7 +268,7 @@ def main():
         if not nba:
             print("  x No encontré la NBA en la lista de torneos (quedó guardada en data/cuotas_debug/torneos.json)")
             contador(consultas)
-            input("Enter para salir...")
+            pausa()
             return
         cache["nba"] = nba[0]["tournamentId"]
         pre = [t for t in ts if str(t.get("tournamentSlug", "")) == "nba-preseason"
@@ -368,7 +388,14 @@ def main():
             previas = {}
 
     elegidos = list(range(len(fx)))
-    if fx and cfg["PARTIDOS"] != "todos":
+    if cfg["PARTIDOS"] == "auto":
+        hasta = ahora + HORAS_AUTO * 3600
+        elegidos = [i for i, f in enumerate(fx) if ahora - 600 <= a_epoch(f.get("startTime")) <= hasta]
+        disponibles = max(0, LIMITE_MENSUAL - contador() - consultas - 2)
+        elegidos = elegidos[:min(MAX_PARTIDOS, disponibles)]
+        print(f"  Automático: {len(elegidos)} partido(s) de las próximas {HORAS_AUTO} horas "
+              f"(quedan ~{disponibles} consultas este mes)")
+    elif fx and cfg["PARTIDOS"] != "todos":
         print("\n  Partidos disponibles:")
         for i, f in enumerate(fx):
             p = info_partido(f)
@@ -468,4 +495,4 @@ if __name__ == "__main__":
         traceback.print_exc()
         with open(os.path.join(DEBUG, "errores.txt"), "a", encoding="utf-8") as fh:
             fh.write(f"{datetime.now():%Y-%m-%d %H:%M} CRASH {traceback.format_exc()}\n")
-    input("  Enter para cerrar...")
+    pausa("  Enter para cerrar...")
