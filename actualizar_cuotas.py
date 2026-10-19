@@ -421,7 +421,7 @@ def main():
             elegidos = sorted({int(x) - 1 for x in re.findall(r"\d+", resp) if 0 < int(x) <= len(fx)})
         print(f"  Voy a gastar {len(elegidos)} consulta(s) en cuotas.\n")
 
-    nuevos, jugadores_ids = {}, set()
+    nuevos, jugadores_ids, descartadas = {}, set(), 0
     por_casa = {c: 0 for c in casas}
     for n, i in enumerate(elegidos):
         f = fx[i]
@@ -432,7 +432,7 @@ def main():
                  "cuotas_partido.json" if n == 0 else None)
         if not od:
             continue
-        props = {}
+        props, hitos = {}, {}
         for casa, oid, pid, e in recorrer_cuotas(od):
             pid = int(pid) if str(pid).isdigit() else pid
             if not pid or e.get("active") is False or e.get("marketActive") is False:
@@ -443,10 +443,25 @@ def main():
                 continue
             if e.get("playerName"):
                 cache.setdefault("jugadores", {})[str(pid)] = e["playerName"]
-            mk, linea, lado, _ = info
+            mk, linea, lado, nombre_mk = info
+            jugadores_ids.add(pid)
+            if not nombre_mk.lower().startswith("over under"):   # escalera "7+, 10+, 15+": se revisa abajo
+                hitos.setdefault((pid, mk, casa), {})[linea] = round(float(precio), 3)
+                continue
             d = props.setdefault((pid, mk, linea, casa), {"o": None, "u": None, "main": bool(e.get("mainLine"))})
             d[lado] = round(float(precio), 3)
-            jugadores_ids.add(pid)
+        # Escaleras: una línea más alta siempre tiene que pagar más. Si no, la cuota está mal cargada y se descarta.
+        for (pid, mk, casa), esc in hitos.items():
+            lineas = sorted(esc)
+            for j, ln in enumerate(lineas):
+                mas_altas = [esc[x] for x in lineas[j + 1:]]
+                if mas_altas and esc[ln] > min(mas_altas) + 0.01:
+                    descartadas += 1
+                    continue
+                d = props.get((pid, mk, ln, casa))
+                if d and d["o"]:   # si la casa ya tiene el over/under de esa línea, manda ese
+                    continue
+                props.setdefault((pid, mk, ln, casa), {"o": None, "u": None, "main": False})["o"] = esc[ln]
         nuevos[p["id"]] = (p, props)
         time.sleep(0.15)
 
@@ -493,6 +508,8 @@ def main():
         print(f"    {c:12s} {n}")
     print(f"\n  Listo: {len(filas)} cuotas de props. Consultas usadas hoy: {consultas}. "
           f"Este mes: {total} de ~{LIMITE_MENSUAL}.")
+    if descartadas:
+        print(f"  Descarté {descartadas} cuotas mal cargadas (escaleras que no tenían sentido).")
     if not filas:
         print("  No llegó ninguna cuota de props. Mandale a Claude los archivos de data/cuotas_debug")
     print()

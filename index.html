@@ -946,28 +946,32 @@ function buildOdds(){
   const g = new Map();
   CQ.props.forEach(r=>{
     const [name,fx,mk,line,book,o,u,main] = r;
-    const cand = PID_BY_NAME[nkey(name)] || [];
+    const nom = name.includes(',') ? name.split(',').slice(1).join(' ')+' '+name.split(',')[0] : name;
+    const cand = PID_BY_NAME[nkey(nom)] || [];
     const pid = cand[0] || null;
     const k = (pid||name)+'|'+mk+'|'+line+'|'+fx;
-    let x = g.get(k); if(!x){ x={name: pid?J[pid].n:name, pid, fx, mk, line:+line, b:{}}; g.set(k,x); }
+    let x = g.get(k); if(!x){ x={name: pid?J[pid].n:nom.trim(), pid, fx, mk, line:+line, b:{}}; g.set(k,x); }
     x.b[book] = {o, u, main:!!main};
   });
   GROUPS = [...g.values()];
-  cs.books = new Set(CQ.casas.filter(b=>GROUPS.some(x=>x.b[b])));
+  // se muestran solo tus casas; las demás quedan ocultas pero se usan para calcular la cuota justa
+  cs.books = new Set(CQ.casas.filter(b=>GROUPS.some(x=>x.b[b]) && (!MINE.size || MINE.has(b))));
 }
 function analyze(x){
   const books = Object.keys(x.b).filter(b=>cs.books.has(b));
-  const two = books.filter(b=>x.b[b].o && x.b[b].u);
+  const two = Object.keys(x.b).filter(b=>x.b[b].o && x.b[b].u);
   const dv = b => { const o=1/x.b[b].o, u=1/x.b[b].u; return o/(o+u); };
   let po = null, refTxt = '';
   if(cs.ref==='pin' && two.includes('pinnacle')){ po = dv('pinnacle'); refTxt='Pinnacle'; }
   else if(two.length>=2){ po = two.reduce((a,b)=>a+dv(b),0)/two.length; refTxt='promedio de '+two.length; }
   let bo=null, bu=null;
+  // cuota dudosa: se aleja mucho de lo que dicen las demás casas (casi siempre un error de carga)
+  const sus = (p,q) => q!=null && Math.abs(1/p - q) > 0.25;
   playable(books).forEach(b=>{ const v=x.b[b];
-    if(v.o && (!bo || v.o>bo.p)) bo={b,p:v.o}; if(v.u && (!bu || v.u>bu.p)) bu={b,p:v.u}; });
+    if(v.o && !sus(v.o,po) && (!bo || v.o>bo.p)) bo={b,p:v.o}; if(v.u && !sus(v.u,po==null?null:1-po) && (!bu || v.u>bu.p)) bu={b,p:v.u}; });
   const eo = po!=null && bo ? bo.p*po-1 : null, eu = po!=null && bu ? bu.p*(1-po)-1 : null;
   const arb = bo && bu ? 1/(1/bo.p+1/bu.p)-1 : null;
-  return {books, po, refTxt, bo, bu, eo, eu, arb};
+  return {books, po, refTxt, bo, bu, eo, eu, arb, sus};
 }
 function hitL(pid,mk,line,n=10){
   if(!pid || !PL[pid]) return null;
@@ -1248,6 +1252,8 @@ function renderDiferencias(){
     ['o','u'].forEach(side=>{
       if(ds.side!=='all' && ds.side!==side) return;
       const pa=a[side], pb=b[side]; if(!pa||!pb) return;
+      const q = an.po==null ? null : (side==='o'?an.po:1-an.po);
+      if(an.sus(pa,q) || an.sus(pb,q)) return;
       const hi=Math.max(pa,pb), lo=Math.min(pa,pb), diff=hi/lo-1;
       if(diff*100 < ds.min) return;
       const top = pa>=pb ? A : B;
