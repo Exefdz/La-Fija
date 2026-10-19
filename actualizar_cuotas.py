@@ -41,7 +41,7 @@ for d in (DATA, CACHE, DEBUG):
 API = {"v4": "https://api.oddspapi.io/v4", "v5": "https://v5.oddspapi.io/en"}
 RUTAS = {"v4": {"odds": "odds"}, "v5": {"odds": "fixtures/odds"}}
 MODO = None                  # se detecta solo: v4 (claves gratis) o v5
-HORAS_ADELANTE = 30          # partidos que empiezan dentro de las próximas N horas
+HORAS_ADELANTE = max(30, int(os.environ.get("HORAS_AUTO", "16")) + 2)   # partidos que se buscan
 LIMITE_MENSUAL = int(os.environ.get("LIMITE_MENSUAL", "250"))   # plan gratis (aprox.)
 MAX_PARTIDOS = int(os.environ.get("MAX_PARTIDOS", "7"))          # por corrida automática
 HORAS_AUTO = int(os.environ.get("HORAS_AUTO", "16"))             # partidos que empiezan en las próximas N horas
@@ -391,6 +391,14 @@ def main():
     if cfg["PARTIDOS"] == "auto":
         hasta = ahora + HORAS_AUTO * 3600
         elegidos = [i for i, f in enumerate(fx) if ahora - 600 <= a_epoch(f.get("startTime")) <= hasta]
+        # Si un partido ya se bajó el día anterior con cuotas de tus casas, no se gasta otra consulta
+        def ya_tiene(i):
+            pv = previas.get(fx[i]["fixtureId"])
+            return bool(pv) and any(r[7] for r in pv["props"])
+        salteados = [i for i in elegidos if ya_tiene(i)]
+        elegidos = [i for i in elegidos if i not in salteados]
+        if salteados:
+            print(f"  {len(salteados)} partido(s) ya tenían cuotas de tus casas, no los vuelvo a bajar")
         disponibles = max(0, LIMITE_MENSUAL - contador() - consultas - 2)
         elegidos = elegidos[:min(MAX_PARTIDOS, disponibles)]
         print(f"  Automático: {len(elegidos)} partido(s) de las próximas {HORAS_AUTO} horas "

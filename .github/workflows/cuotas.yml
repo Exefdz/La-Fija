@@ -2,7 +2,7 @@ name: Actualizar cuotas
 
 on:
   schedule:
-    # 18:00 hora de Argentina, antes de los partidos
+    # 18:00 hora de Argentina: baja los partidos de esta noche y de mañana
     - cron: "0 21 * * *"
   workflow_dispatch:
 
@@ -31,6 +31,7 @@ jobs:
           PRINCIPALES: "stake,bet365.bet.ar"
           CASAS: "pinnacle,draftkings,fanduel,betmgm,betfair-ex"
           MAX_PARTIDOS: "7"
+          HORAS_AUTO: "32"
           LIMITE_MENSUAL: "240"
         run: |
           if [ -z "$ODDSPAPI_KEY" ]; then echo "Falta el secreto ODDSPAPI_KEY"; exit 0; fi
