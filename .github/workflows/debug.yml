@@ -1,0 +1,18 @@
+name: Debug cuotas
+on:
+  push:
+    branches: [debug-cuotas]
+    paths: [debug/raw.py, .github/workflows/debug.yml]
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests && python debug/raw.py
+        env:
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
+      - run: |
+          git config user.name bot; git config user.email actions@users.noreply.github.com
+          git add debug/out.txt && git commit -m out && git push origin debug-cuotas
