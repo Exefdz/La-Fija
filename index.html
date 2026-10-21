@@ -215,6 +215,22 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .stkbar details{font-size:13px}.stkbar summary{cursor:pointer;color:var(--green);font-weight:700}
 .stkbar ol{margin:10px 0 0 18px;padding:0;line-height:1.9}
 .stkbtn{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--grad);color:#05332e;font-weight:800;text-decoration:none;cursor:grab}
+.ntgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.ntgrid{grid-template-columns:1fr}}
+.ntlu{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;padding:16px}
+.ntg{border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.ntg h4{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.ntside{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ntside ul{list-style:none;margin:6px 0 0;padding:0;font-size:13px;line-height:1.75}
+.ntside li .ps{color:var(--mut);font-size:11px;margin-right:6px;display:inline-block;width:22px;font-style:normal}
+.ntside .pj{color:var(--green);font-weight:700;cursor:pointer}
+.ntst{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;text-transform:uppercase}
+.ntst.confirmed{background:#d1fae5;color:#047857}.ntst.projected{background:#fef3c7;color:#92400e}.ntst.none{background:#f1f5f9;color:#64748b}
+.ntinj{color:#dc2626;font-weight:700;font-size:11px;margin-left:4px}
+.ntn{padding:14px 20px;border-top:1px solid var(--line)}
+.ntn b{display:block;margin-bottom:4px}.ntn p{margin:0;font-size:13px;line-height:1.55;color:var(--tx)}
+.ntn small{color:var(--mut)}
+.ntn .pj{color:var(--green);font-weight:700;cursor:pointer}
 .cmphead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
 .bk{background:var(--panel2);border:0;border-radius:999px;padding:7px 14px;cursor:pointer;font-size:12px;font-weight:700;color:var(--mut);transition:.15s}
 .bk.on{background:var(--tx);color:#fff}
@@ -294,6 +310,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
     <button data-v="jugador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Jugador</button>
     <button data-v="partidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Partidos</button>
     <button data-v="buscador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Buscador de props</button>
+    <button data-v="noticias" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg>Noticias y formaciones</button>
     <button data-v="diferencias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3"/><path d="M17 20V4M17 20l-3-3M17 20l3-3"/></svg>Diferencias</button>
     <button data-v="comparador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg>Comparador de cuotas</button>
   </nav>
@@ -423,6 +440,13 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   </section>
 
   <!-- VISTA DIFERENCIAS -->
+  <section id="v-noticias" class="hidden">
+    <div class="ntgrid">
+      <div class="card"><div class="cmphead"><b>Formaciones</b><span class="seg" id="ntDia"></span><span class="mut" id="ntConf" style="margin-left:auto;font-size:12px"></span></div><div id="ntLineups" class="ntlu"></div></div>
+      <div class="card"><div class="cmphead"><b>Noticias</b><input id="ntQ" placeholder="Buscar jugador o equipo..." style="margin-left:auto;max-width:220px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px"><span class="mut" id="ntGen" style="font-size:12px"></span></div><div id="ntNews"></div></div>
+    </div>
+  </section>
+
   <section id="v-diferencias" class="hidden">
     <div class="card">
       <div class="cmphead" id="dHead"></div>
@@ -492,6 +516,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 
 <script src="data/datos.js"></script>
 <script src="data/cuotas.js"></script>
+<script src="data/roto.js"></script>
 <script>
 (function(){
 'use strict';
@@ -1341,10 +1366,41 @@ function renderDiferencias(){
 }
 
 /* ---------- eventos ---------- */
+/* ---------- noticias y formaciones (solo en tus navegadores) ---------- */
+const RT = window.ROTO;
+const ns = {dia:null, q:''};
+function esYo(){ try{ if(location.hash==='#yo') localStorage.setItem('lafijaYo','1'); return !!(localStorage.getItem('lafijaStake') || localStorage.getItem('lafijaYo')); }catch(e){ return false; } }
+const escH = x => String(x==null?'':x).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pidN = n => (PID_BY_NAME[nkey(n||'')]||[])[0];
+function initNoticias(){
+  if(!RT || !esYo()) return;
+  const b = document.querySelector('.tabs button[data-v="noticias"]'); if(b) b.style.display='';
+  const dias = Object.keys(RT.lineups||{}).sort(); ns.dia = dias[0]||null;
+  $('#ntDia').innerHTML = dias.map((d,i)=>`<button data-d="${d}" class="${i?'':'on'}">${i?'Mañana':'Hoy'}</button>`).join('');
+  $('#ntDia').addEventListener('click',e=>{ const x=e.target.closest('button'); if(!x) return; ns.dia=x.dataset.d; $('#ntDia').querySelectorAll('button').forEach(y=>y.classList.toggle('on',y===x)); renderNoticias(); });
+  $('#ntQ').addEventListener('input',e=>{ ns.q=norm(e.target.value); renderNoticias(); });
+  document.getElementById('v-noticias').addEventListener('click',e=>{ const x=e.target.closest('[data-pj]'); if(!x) return; showView('jugador'); setPlayer(+x.dataset.pj,true); scrollTo(0,0); });
+  if(location.hash==='#noticias') showView('noticias');
+}
+function renderNoticias(){
+  if(!RT) return;
+  const pj = n => { const p=pidN(n); return p ? `<span class="pj" data-pj="${p}">${escH(n)}</span>` : escH(n); };
+  const juegos = (RT.lineups||{})[ns.dia] || [];
+  const conf = juegos.reduce((a,g)=>a+(g.away.st==='confirmed')+(g.home.st==='confirmed'),0);
+  $('#ntConf').textContent = juegos.length ? `${conf} de ${juegos.length*2} equipos confirmados` : '';
+  const lbl = {confirmed:'Confirmada', projected:'Probable', none:'Sin datos'};
+  const lado = s => `<div><span class="ntst ${escH(s.st)}">${lbl[s.st]||escH(s.st)}${s.cambios?' · cambió':''}</span><div style="font-weight:800;margin-top:6px">${escH(s.t)}</div><ul>${(s.j||[]).map(p=>`<li><i class="ps">${escH(p.pos||'')}</i>${pj(p.n)}${p.inj?`<em class="ntinj">${escH(p.inj)}</em>`:''}</li>`).join('')||'<li class="mut">Todavía no hay</li>'}</ul></div>`;
+  $('#ntLineups').innerHTML = juegos.map(g=>`<div class="ntg"><h4><span>${escH(g.away.n)} @ ${escH(g.home.n)}</span><span class="mut">${g.tip?new Date(g.tip*1000).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):''}</span></h4><div class="ntside">${lado(g.away)}${lado(g.home)}</div></div>`).join('') || '<div class="mut" style="padding:20px">No hay partidos ese día.</div>';
+  const q = ns.q;
+  const lista = (RT.noticias||[]).filter(n=>!q || norm(n.titulo+' '+n.texto).includes(q)).slice(0,60);
+  $('#ntGen').textContent = 'Actualizado ' + (RT.generado||'').slice(11);
+  $('#ntNews').innerHTML = lista.map(n=>{ let t = escH(n.texto); (n.jug||[]).forEach(j=>{ const p=pidN(j); if(p) t = t.split(escH(j)).join(`<span class="pj" data-pj="${p}">${escH(j)}</span>`); });
+    return `<div class="ntn"><b>${escH(n.titulo)}</b><small>${n.ts?new Date(n.ts*1000).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}${n.fuente?' · '+escH(n.fuente):''}</small><p>${t}</p></div>`; }).join('') || '<div class="mut" style="padding:20px">Sin noticias.</div>';
+}
 function showView(v){
   st.view=v; document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  ['inicio','jugador','partidos','buscador','comparador','diferencias'].forEach(x=>$('#v-'+x).classList.toggle('hidden',v!==x));
-  if(v==='diferencias') renderDiferencias(); else if(v==='inicio') renderInicio(); else if(v==='buscador') renderFinder(); else if(v==='comparador') renderComparador(); else if(v==='partidos') renderPartidos(); else renderPlayer();
+  ['inicio','jugador','partidos','buscador','comparador','diferencias','noticias'].forEach(x=>$('#v-'+x).classList.toggle('hidden',v!==x));
+  if(v==='noticias') renderNoticias(); else if(v==='diferencias') renderDiferencias(); else if(v==='inicio') renderInicio(); else if(v==='buscador') renderFinder(); else if(v==='comparador') renderComparador(); else if(v==='partidos') renderPartidos(); else renderPlayer();
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v));
 $('#stabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; st.stat=b.dataset.k; st.line=defaultLine(baseGames(st.pid),st.stat); save(); renderPlayer(); });
@@ -1399,7 +1455,7 @@ if(!st.pid){
   const top = pids.map(p=>({p,a:PL[p].slice(0,10).reduce((s,g)=>s+g.pts,0)/Math.max(1,Math.min(10,PL[p].length))})).sort((a,b)=>b.a-a.a)[0];
   st.pid = top && top.p;
 }
-initFinder(); initComparador(); initDiferencias(); initPartidos(); syncTypes();
+initFinder(); initComparador(); initDiferencias(); initPartidos(); initNoticias(); syncTypes();
 if(!CQ){ ['comparador','diferencias'].forEach(v=>{ const b=document.querySelector('.tabs button[data-v="'+v+'"]'); if(b) b.style.display='none'; }); }
 showView(location.hash==='#comparador' && CQ ? 'comparador' : 'inicio');
 if(st.pid) setPlayer(st.pid);
