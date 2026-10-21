@@ -1,0 +1,48 @@
+== https://www.rotoballer.com/nba 200 len=1055674 xfo=SAMEORIGIN csp=frame-ancestors 'self'; server=cloudflare
+  title: 2026-2027 Fantasy Basketball News, Advice, DFS, Betting, Props
+  Starters: 0
+  Confirmed: 0
+  Expected: 10
+  PG: 50
+  news-update: 0
+  player-news: 251
+  wp-json: 1
+  ajax: 31
+  api/: 42
+  apis: https://fonts.googleapis.com, https://fonts.googleapis.com/css2?family=Anton+SC&family=Outfit:wght@100;200;300;400;500;600;700&displa, https://www.google.com/recaptcha/api.js?onload=onloadCallback&render=explicit, https://www.rotoballer.com/api/mcapi-simple/register.html, https://www.rotoballer.com/api/rbapps/auth/redirect.php, https://www.rotoballer.com/player-news/luke-clanton-tries-to-capitalize-off-big-result-in-utah/1971756, https://www.rotoballer.com/wp-admin/admin-ajax.php, https://www.rotoballer.com/wp-content/themes/SWIFT-v5.74/js/ajax-auth-script.js?ver=660bae55fc, https://www.rotoballer.com/wp-json/rb/v1/news-tabs
+== https://www.rotoballer.com/todays-nba-starting-lineups-daily-basketball-starters 200 len=708060 xfo=SAMEORIGIN csp=frame-ancestors 'self'; server=cloudflare
+  title: Today&#039;s NBA Starting Lineups: Confirmed Daily Basketball Lineups, Starters
+  Starters: 5
+  Confirmed: 11
+  Expected: 0
+  PG: 55
+  news-update: 0
+  player-news: 33
+  wp-json: 1
+  ajax: 31
+  api/: 38
+  apis: https://fonts.googleapis.com, https://fonts.googleapis.com/css2?family=Anton+SC&family=Outfit:wght@100;200;300;400;500;600;700&displa, https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap, https://www.google.com/recaptcha/api.js?onload=onloadCallback&render=explicit, https://www.rotoballer.com/api/mcapi-simple/register.html, https://www.rotoballer.com/wp-admin/admin-ajax.php, https://www.rotoballer.com/wp-content/themes/SWIFT-v5.74/js/ajax-auth-script.js?ver=660bae55fc
+== https://www.rotoballer.com/player-news?sport=nba 200 len=990019 xfo=SAMEORIGIN csp=frame-ancestors 'self'; server=cloudflare
+  title: Fantasy Basketball Injury News and Updates
+  Starters: 0
+  Confirmed: 0
+  Expected: 12
+  PG: 36
+  news-update: 0
+  player-news: 279
+  wp-json: 1
+  ajax: 31
+  api/: 42
+  apis: https://fonts.googleapis.com, https://fonts.googleapis.com/css2?family=Anton+SC&family=Outfit:wght@100;200;300;400;500;600;700&displa, https://www.google.com/recaptcha/api.js?onload=onloadCallback&render=explicit, https://www.rotoballer.com/api/mcapi-simple/register.html, https://www.rotoballer.com/api/rbapps/auth/redirect.php, https://www.rotoballer.com/player-news/luke-clanton-tries-to-capitalize-off-big-result-in-utah/1971756, https://www.rotoballer.com/wp-admin/admin-ajax.php, https://www.rotoballer.com/wp-content/themes/SWIFT-v5.74/js/ajax-auth-script.js?ver=660bae55fc, https://www.rotoballer.com/wp-json/rb/v1/news-tabs
+== https://www.rotoballer.com/wp-json/wp/v2/posts?per_page=2 200 len=176179 xfo=None csp=None server=cloudflare
+  title: 
+  Starters: 0
+  Confirmed: 0
+  Expected: 0
+  PG: 4
+  news-update: 0
+  player-news: 0
+  wp-json: 26
+  ajax: 0
+  api/: 0
+  apis: 
