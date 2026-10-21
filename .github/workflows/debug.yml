@@ -1,0 +1,15 @@
+name: Debug roto
+on:
+  push:
+    branches: [debug-roto3]
+permissions:
+  contents: write
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests && python debug/roto.py
+      - run: |
+          git config user.name bot; git config user.email actions@users.noreply.github.com
+          git add debug/lineups.js && git commit -m out && git push origin debug-roto3
