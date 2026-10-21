@@ -397,7 +397,7 @@ def main():
             pv = previas.get(fx[i]["fixtureId"])
             if not pv:
                 return False
-            return all(len({r[0] for r in pv["props"] if r[4] == c}) >= 4 for c in principales)
+            return all(len({r[0] for r in pv["props"] if r[4] == c}) >= 4 for c in principales if "bet365" in c)   # Stake se carga con el boton
         salteados = [i for i in elegidos if ya_tiene(i)]
         elegidos = [i for i in elegidos if i not in salteados]
         if salteados:

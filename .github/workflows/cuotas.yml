@@ -32,7 +32,7 @@ jobs:
           ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
           PRINCIPALES: "stake,bet365.bet.ar"
           CASAS: "pinnacle,draftkings,fanduel,betmgm,betfair-ex"
-          MAX_PARTIDOS: "7"
+          MAX_PARTIDOS: "12"
           HORAS_AUTO: "32"
           LIMITE_MENSUAL: "240"
         run: |
