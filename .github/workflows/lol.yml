@@ -19,14 +19,17 @@ concurrency:
 jobs:
   lol:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install gdown requests
-      - run: python actualizar_lol.py > data/lol_log.txt 2>&1 || echo FALLO >> data/lol_log.txt
+      - env:
+          LP_USER: ${{ secrets.LP_USER }}
+          LP_PASS: ${{ secrets.LP_PASS }}
+        run: python actualizar_lol.py > data/lol_log.txt 2>&1 || echo FALLO >> data/lol_log.txt
       - name: Subir si cambió
         run: |
           git config user.name "La Fija bot"

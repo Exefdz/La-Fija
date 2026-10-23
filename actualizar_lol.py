@@ -66,9 +66,18 @@ def leaguepedia():
               "where": where, "order_by": "SG.DateTime_UTC,SG.GameId"}
     filas, off, ses = [], 0, requests.Session()
     ses.headers["User-Agent"] = "LaFija/1.0 (props personales)"
+    API = "https://lol.fandom.com/api.php"
+    usu = (os.environ.get("LP_USER") or "").strip().split(":")[-1].strip()
+    cla = (os.environ.get("LP_PASS") or "").strip().split(":")[-1].strip()
+    if usu and cla:
+        tok = ses.get(API, params={"action": "query", "meta": "tokens", "type": "login", "format": "json"}, timeout=60).json()["query"]["tokens"]["logintoken"]
+        res = ses.post(API, data={"action": "login", "lgname": usu, "lgpassword": cla, "lgtoken": tok, "format": "json"}, timeout=60).json()
+        print("Login Leaguepedia:", res.get("login", {}).get("result"), res.get("login", {}).get("reason", ""))
+    else:
+        print("Leaguepedia sin usuario (LP_USER/LP_PASS vacios)")
     while True:
         for intento in range(12):
-            d = ses.get("https://lol.fandom.com/api.php", params={**params, "offset": off}, timeout=60).json()
+            d = ses.get(API, params={**params, "offset": off}, timeout=60).json()
             if "error" not in d: break
             print("Leaguepedia:", d["error"].get("code"), "espero..."); time.sleep(20 + intento * 10)
         else:
@@ -84,7 +93,7 @@ def leaguepedia():
                           num(x["mapa"]) or 1, x["parche"] or "", LP_ROL[x["rol"]]])
         print("Leaguepedia: van", len(filas))
         if len(rs) < 500: break
-        off += 500; time.sleep(3)
+        off += 500; time.sleep(1.5)
     return filas
 
 
