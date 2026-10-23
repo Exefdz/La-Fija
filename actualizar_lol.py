@@ -100,8 +100,11 @@ def leaguepedia():
         off += 500; time.sleep(1.5)
     global MUNDIAL
     try:
-        d = ses.get(API, params={"action": "cargoquery", "format": "json", "limit": 100, "tables": "TournamentRosters",
-                                 "fields": "Team", "where": f'OverviewPage LIKE "{ANIO} Season World Championship%"'}, timeout=60).json()
+        for intento in range(6):
+            d = ses.get(API, params={"action": "cargoquery", "format": "json", "limit": 100, "tables": "TournamentRosters",
+                                     "fields": "Team", "where": f'OverviewPage LIKE "{ANIO} Season World Championship%"'}, timeout=60).json()
+            if "error" not in d: break
+            time.sleep(20)
         MUNDIAL = sorted({x["title"]["Team"] for x in d.get("cargoquery", [])})
         if not MUNDIAL and os.path.exists("data/lol.js"):   # si falla la consulta, mantener la lista anterior
             v = open("data/lol.js", encoding="utf-8").read()
