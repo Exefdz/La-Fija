@@ -40,6 +40,54 @@ def bajar(destino):
     sys.exit("No pude bajar el archivo de Oracle's Elixir")
 
 
+# ---------- Respaldo: Leaguepedia (cuando Drive esta trabado) ----------
+LP_PATRONES = ["LCK/{a} Season%", "LPL/{a} Season%", "LEC/{a} Season%", "LTA%/{a} Season%", "LCS/{a} Season%",
+               "LCP/{a} Season%", "CBLOL/{a} Season%", "{a} Season World Championship%",
+               "{a} Mid-Season Invitational%", "{a} First Stand%", "Esports World Cup {a}%"]
+LP_ROL = {"Top": "TOP", "Jungle": "JG", "Mid": "MID", "Bot": "ADC", "Support": "SUP"}
+
+
+def liga_de(page):
+    if "World Championship" in page: return "WLDs"
+    if "Mid-Season" in page: return "MSI"
+    if "First Stand" in page: return "FST"
+    if "Esports World Cup" in page: return "EWC"
+    return page.split("/")[0]
+
+
+def leaguepedia():
+    import requests, time, re
+    where = "(" + " OR ".join(f'SG.OverviewPage LIKE "{p.format(a=ANIO)}"' for p in LP_PATRONES) + ")"
+    params = {"action": "cargoquery", "format": "json", "limit": 500,
+              "tables": "ScoreboardGames=SG,ScoreboardPlayers=SP", "join_on": "SG.GameId=SP.GameId",
+              "fields": "SP.Link=jug,SP.Team=eq,SP.Role=rol,SP.Champion=champ,SP.Kills=k,SP.Deaths=d,SP.Assists=a,"
+                        "SP.PlayerWin=win,SG.DateTime_UTC=fecha,SG.Team1=t1,SG.Team2=t2,SG.Team1Kills=k1,"
+                        "SG.Team2Kills=k2,SG.Gamelength_Number=mins,SG.OverviewPage=pag,SG.GameId=gid,SG.N_GameInMatch=mapa,SG.Patch=parche",
+              "where": where, "order_by": "SG.DateTime_UTC,SG.GameId"}
+    filas, off, ses = [], 0, requests.Session()
+    ses.headers["User-Agent"] = "LaFija/1.0 (props personales)"
+    while True:
+        for intento in range(12):
+            d = ses.get("https://lol.fandom.com/api.php", params={**params, "offset": off}, timeout=60).json()
+            if "error" not in d: break
+            print("Leaguepedia:", d["error"].get("code"), "espero..."); time.sleep(20 + intento * 10)
+        else:
+            sys.exit("Leaguepedia no responde")
+        rs = [x["title"] for x in d.get("cargoquery", [])]
+        for x in rs:
+            k, de, a, k1, k2 = num(x["k"]), num(x["d"]), num(x["a"]), num(x["k1"]), num(x["k2"])
+            if None in (k, de, a, k1, k2) or x["rol"] not in LP_ROL: continue
+            propio = x["eq"] == x["t1"]
+            filas.append([re.sub(r"\s*\(.*\)$", "", x["jug"]), x["eq"], x["fecha"][:10], liga_de(x["pag"]),
+                          x["t2"] if propio else x["t1"], x["champ"], 1 if x["win"] == "Yes" else 0, k, de, a,
+                          k1 if propio else k2, k1 + k2, round(float(x["mins"] or 0), 1), x["gid"],
+                          num(x["mapa"]) or 1, x["parche"] or "", LP_ROL[x["rol"]]])
+        print("Leaguepedia: van", len(filas))
+        if len(rs) < 500: break
+        off += 500; time.sleep(3)
+    return filas
+
+
 def num(x):
     try:
         return int(float(x))
@@ -49,10 +97,15 @@ def num(x):
 
 def main():
     archivo = "oe.csv"
-    bajar(archivo)
+    try:
+        bajar(archivo)
+        fuente = "Oracle's Elixir"
+    except BaseException as e:
+        print("Oracle's Elixir no disponible:", str(e)[:200])
+        fuente = "Leaguepedia"
     juegos = collections.defaultdict(dict)   # gameid -> {'equipos': {side: fila}, 'jug': [filas]}
-    with open(archivo, newline="", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
+    with (open(archivo, newline="", encoding="utf-8") if fuente != "Leaguepedia" else open(os.devnull)) as f:
+        for r in (csv.DictReader(f) if fuente != "Leaguepedia" else []):
             if r.get("league") not in LIGAS:
                 continue
             g = juegos[r["gameid"]]
@@ -79,23 +132,22 @@ def main():
             otro = "Red" if r["side"] == "Blue" else "Blue"
             filas.append([r["playername"], r["teamname"], r["date"][:10], r["league"], nombre.get(otro, ""),
                           r["champion"], num(r["result"]), k, d, a, tk.get(r["side"]), total, mins, gid,
-                          num(r.get("game")) or 1, r.get("patch", "")])
+                          num(r.get("game")) or 1, r.get("patch", ""), ROL[r["position"]]])
+    if fuente == "Leaguepedia":
+        filas = leaguepedia()
     filas.sort(key=lambda x: (x[2], x[13]))
     for x in filas:   # el ultimo equipo y rol en el que jugo cada uno
         jug[x[0]] = {"t": x[1], "l": x[3]}
-    for gid, g in juegos.items():
-        for r in g.get("jug", []):
-            if r["playername"] in jug:
-                jug[r["playername"]]["p"] = ROL[r["position"]]
+        jug[x[0]]["p"] = x[16]
 
     cols = ["jug", "equipo", "fecha", "liga", "rival", "campeon", "gano", "k", "d", "a",
-            "kills_equipo", "kills_mapa", "min", "gid", "mapa", "parche"]
+            "kills_equipo", "kills_mapa", "min", "gid", "mapa", "parche", "rol"]
     out = {"generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%Y-%m-%d %H:%M"),
-           "anio": ANIO, "fuente": "Oracle's Elixir", "cols": cols, "jugadores": jug, "g": filas}
+           "anio": ANIO, "fuente": fuente, "cols": cols, "jugadores": jug, "g": filas}
     os.makedirs("data", exist_ok=True)
     with open("data/lol.js", "w", encoding="utf-8") as f:
         f.write("window.LOL = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")
-    os.remove(archivo)
+    if os.path.exists(archivo): os.remove(archivo)
     print(f"{len(filas)} filas, {len(jug)} jugadores, ligas: {sorted({x[3] for x in filas})}")
 
 
