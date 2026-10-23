@@ -10,9 +10,22 @@ LIGAS = {"LCK", "LPL", "LEC", "LCS", "LTA", "LTA N", "LTA S", "CBLOL", "LCP", "P
 ROL = {"top": "TOP", "jng": "JG", "mid": "MID", "bot": "ADC", "sup": "SUP"}
 
 
+def bajar_directo(fid, destino):
+    import requests
+    r = requests.get("https://drive.usercontent.google.com/download",
+                     params={"id": fid, "export": "download", "confirm": "t"}, timeout=300)
+    print("descarga directa:", r.status_code, len(r.content), r.content[:120])
+    if r.ok and r.content[:20].lower().startswith(b"gameid"):
+        open(destino, "wb").write(r.content)
+        return True
+    return False
+
+
 def bajar(destino):
     import gdown
     fid = ID_ARCHIVO.get(ANIO)
+    if fid and bajar_directo(fid, destino):
+        return
     if fid:
         try:
             if gdown.download(id=fid, output=destino, quiet=True) and os.path.getsize(destino) > 1e6:

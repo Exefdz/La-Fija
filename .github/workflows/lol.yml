@@ -25,13 +25,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install gdown
-      - run: python actualizar_lol.py
+      - run: pip install gdown requests
+      - run: python actualizar_lol.py > data/lol_log.txt 2>&1 || echo FALLO >> data/lol_log.txt
       - name: Subir si cambió
         run: |
           git config user.name "La Fija bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/lol.js
+          git add data/lol_log.txt; [ -f data/lol.js ] && git add data/lol.js || true
           if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
           git commit -m "Datos LoL $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
           git pull --rebase origin main
