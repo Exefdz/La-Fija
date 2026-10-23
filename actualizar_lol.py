@@ -7,6 +7,7 @@ ID_ARCHIVO = {"2026": "1hnpbrUpBMS1TZI7IovfpKeZfWJH1Aptm", "2025": "1v6LRphp2kYc
 CARPETA = "https://drive.google.com/drive/folders/1gLSw0RLjBbtaNy0dgnGQDAZOHIgCe-HH"
 LIGAS = {"LCK", "LPL", "LEC", "LCS", "LTA", "LTA N", "LTA S", "CBLOL", "LCP", "PCS", "VCS", "LJL",
          "WLDs", "MSI", "FST", "EWC"}
+MUNDIAL = []
 ROL = {"top": "TOP", "jng": "JG", "mid": "MID", "bot": "ADC", "sup": "SUP"}
 
 
@@ -94,6 +95,14 @@ def leaguepedia():
         print("Leaguepedia: van", len(filas))
         if len(rs) < 500: break
         off += 500; time.sleep(1.5)
+    global MUNDIAL
+    try:
+        d = ses.get(API, params={"action": "cargoquery", "format": "json", "limit": 100, "tables": "TournamentRosters",
+                                 "fields": "Team", "where": f'OverviewPage LIKE "{ANIO} Season World Championship%"'}, timeout=60).json()
+        MUNDIAL = sorted({x["title"]["Team"] for x in d.get("cargoquery", [])})
+        print("Equipos del Mundial:", len(MUNDIAL))
+    except Exception as e:
+        print("No pude leer los equipos del Mundial:", e)
     return filas
 
 
@@ -152,7 +161,7 @@ def main():
     cols = ["jug", "equipo", "fecha", "liga", "rival", "campeon", "gano", "k", "d", "a",
             "kills_equipo", "kills_mapa", "min", "gid", "mapa", "parche", "rol"]
     out = {"generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%Y-%m-%d %H:%M"),
-           "anio": ANIO, "fuente": fuente, "cols": cols, "jugadores": jug, "g": filas}
+           "anio": ANIO, "fuente": fuente, "cols": cols, "mundial": MUNDIAL, "jugadores": jug, "g": filas}
     os.makedirs("data", exist_ok=True)
     with open("data/lol.js", "w", encoding="utf-8") as f:
         f.write("window.LOL = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n")

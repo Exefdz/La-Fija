@@ -1497,7 +1497,7 @@ function lolData(){
   if(L._idx) return L;
   const by={}; L.g.forEach(r=>{(by[r[0]]=by[r[0]]||[]).push(r);});
   Object.values(by).forEach(a=>a.sort((x,y)=>x[2]<y[2]?1:x[2]>y[2]?-1:(y[13]>x[13]?1:-1)));
-  L._by=by; L._wt=new Set(L.g.filter(r=>r[3]==='WLDs').map(r=>r[1])); L._idx=1; return L;
+  L._by=by; L._wt=new Set((L.mundial&&L.mundial.length)?L.mundial:L.g.filter(r=>r[3]==='WLDs').map(r=>r[1])); L._idx=1; return L;
 }
 const lv=(r,k)=>k==='k'?r[7]:k==='d'?r[8]:k==='a'?r[9]:k==='ka'?r[7]+r[9]:k==='km'?r[11]:r[10];
 function lolSample(name,n){
