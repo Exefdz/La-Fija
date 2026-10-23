@@ -5,6 +5,9 @@ on:
     - cron: "30 11 * * *"
     - cron: "30 23 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [actualizar_lol.py, .github/workflows/lol.yml]
 
 permissions:
   contents: write
