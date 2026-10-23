@@ -1,0 +1,35 @@
+name: Datos LoL
+
+on:
+  schedule:
+    - cron: "30 11 * * *"
+    - cron: "30 23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+jobs:
+  lol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install gdown
+      - run: python actualizar_lol.py
+      - name: Subir si cambió
+        run: |
+          git config user.name "La Fija bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/lol.js
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "Datos LoL $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
+          git pull --rebase origin main
+          git push origin main

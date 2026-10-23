@@ -6,3 +6,4 @@ cp index.html web/
 cp data/datos.js web/data/
 [ -f data/cuotas.js ] && cp data/cuotas.js web/data/ || true
 [ -f data/roto.js ] && cp data/roto.js web/data/ || true
+[ -f data/lol.js ] && cp data/lol.js web/data/ || true

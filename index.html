@@ -313,6 +313,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
     <button data-v="noticias" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/></svg>Noticias y formaciones</button>
     <button data-v="diferencias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3"/><path d="M17 20V4M17 20l-3-3M17 20l3-3"/></svg>Diferencias</button>
     <button data-v="comparador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg>Comparador de cuotas</button>
+    <button data-v="lol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"/></svg>LoL</button>
   </nav>
   <div class="navcard"><div class="info" id="info"></div></div>
 </aside>
@@ -508,6 +509,32 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
     </div>
   </section>
 
+  <section id="v-lol" class="hidden">
+    <div class="card">
+      <div class="fctrl">
+        <label>Estadística<select id="lStat"><option value="k">Kills</option><option value="d">Muertes</option><option value="a">Asistencias</option><option value="ka">Kills + Asist.</option><option value="km">Kills del mapa</option><option value="ke">Kills del equipo</option></select></label>
+        <div class="fld">Línea<div class="stepper"><button data-s="-">−</button><input id="lLine" type="number" step="0.5" min="0" value="2.5" class="num"><button data-s="+">+</button></div></div>
+        <div class="fld">Dirección<div class="seg" id="lDir"><button data-v="o" class="on">Over</button><button data-v="u">Under</button></div></div>
+        <div class="fld">Muestra<div class="seg" id="lN"><button data-v="10" class="on">L10</button><button data-v="20">L20</button><button data-v="T">Año</button><button data-v="W">Mundial</button></div></div>
+        <div class="fld">Rol<div class="seg" id="lRol"><button data-v="" class="on">Todos</button><button data-v="TOP">Top</button><button data-v="JG">Jg</button><button data-v="MID">Mid</button><button data-v="ADC">Adc</button><button data-v="SUP">Sup</button></div></div>
+        <div class="fld">Equipos<div class="seg" id="lWld"><button data-v="1" class="on">Solo Mundial</button><button data-v="0">Todos</button></div></div>
+        <label>Buscar<input id="lQ" placeholder="Jugador o equipo" autocomplete="off"></label>
+      </div>
+      <div class="mut" id="lInfo" style="font-size:12px;padding:0 16px 8px"></div>
+      <div class="tscroll" style="max-height:none"><table class="tbl" id="ltbl"></table></div>
+    </div>
+    <div class="card pad" style="margin-top:20px">
+      <h3 style="margin:0 0 4px">Versus de jugadores</h3>
+      <div class="mut" style="font-size:12px;margin-bottom:12px">Quién hace más en un mapa. Usa la muestra elegida arriba y cruza los mapas de cada uno.</div>
+      <div class="fctrl" style="padding:0">
+        <label>Jugador A<select id="vsA"></select></label>
+        <label>Jugador B<select id="vsB"></select></label>
+      </div>
+      <div id="vsOut" style="margin-top:12px"></div>
+    </div>
+    <div class="card pad hidden" id="lDet" style="margin-top:20px"></div>
+  </section>
+
   <div class="foot" id="foot"></div>
 </div>
 </main>
@@ -517,6 +544,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 <script src="data/datos.js"></script>
 <script src="data/cuotas.js"></script>
 <script src="data/roto.js"></script>
+<script src="data/lol.js"></script>
 <script>
 (function(){
 'use strict';
@@ -1399,8 +1427,8 @@ function renderNoticias(){
 }
 function showView(v){
   st.view=v; document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  ['inicio','jugador','partidos','buscador','comparador','diferencias','noticias'].forEach(x=>$('#v-'+x).classList.toggle('hidden',v!==x));
-  if(v==='noticias') renderNoticias(); else if(v==='diferencias') renderDiferencias(); else if(v==='inicio') renderInicio(); else if(v==='buscador') renderFinder(); else if(v==='comparador') renderComparador(); else if(v==='partidos') renderPartidos(); else renderPlayer();
+  ['inicio','jugador','partidos','buscador','comparador','diferencias','noticias','lol'].forEach(x=>$('#v-'+x).classList.toggle('hidden',v!==x));
+  if(v==='lol') renderLol(); else if(v==='noticias') renderNoticias(); else if(v==='diferencias') renderDiferencias(); else if(v==='inicio') renderInicio(); else if(v==='buscador') renderFinder(); else if(v==='comparador') renderComparador(); else if(v==='partidos') renderPartidos(); else renderPlayer();
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showView(b.dataset.v));
 $('#stabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; st.stat=b.dataset.k; st.line=defaultLine(baseGames(st.pid),st.stat); save(); renderPlayer(); });
@@ -1460,6 +1488,65 @@ if(!CQ){ ['comparador','diferencias'].forEach(v=>{ const b=document.querySelecto
 showView(location.hash==='#comparador' && CQ ? 'comparador' : 'inicio');
 if(st.pid) setPlayer(st.pid);
 })();
+</script>
+<script>
+// ===== LoL =====
+const LS={stat:'k',dir:'o',n:'10',rol:'',wld:'1',sel:null};
+function lolData(){
+  const L=window.LOL; if(!L||!L.g) return null;
+  if(L._idx) return L;
+  const by={}; L.g.forEach(r=>{(by[r[0]]=by[r[0]]||[]).push(r);});
+  Object.values(by).forEach(a=>a.sort((x,y)=>x[2]<y[2]?1:x[2]>y[2]?-1:(y[13]>x[13]?1:-1)));
+  L._by=by; L._wt=new Set(L.g.filter(r=>r[3]==='WLDs').map(r=>r[1])); L._idx=1; return L;
+}
+const lv=(r,k)=>k==='k'?r[7]:k==='d'?r[8]:k==='a'?r[9]:k==='ka'?r[7]+r[9]:k==='km'?r[11]:r[10];
+function lolSample(name,n){
+  const L=lolData(), a=L._by[name]||[];
+  if(n==='W') return a.filter(r=>r[3]==='WLDs');
+  if(n==='T') return a; return a.slice(0,+n);
+}
+function hitOf(a,stat,line,dir){ if(!a.length) return null; const h=a.filter(r=>dir==='o'?lv(r,stat)>line:lv(r,stat)<line).length; return h/a.length; }
+const pc=x=>x==null?'-':Math.round(x*100)+'%';
+const hcol=x=>x==null?'':x>=.8?'color:var(--green);font-weight:800':x>=.65?'color:var(--amber);font-weight:700':'color:var(--red)';
+function renderLol(){
+  const L=lolData(), T=$('#ltbl');
+  if(!L){ T.innerHTML='<tr><td style="padding:20px;text-align:left" class="mut">Todavía no hay datos de LoL. Se cargan solos una vez por día.</td></tr>'; return; }
+  const line=parseFloat($('#lLine').value)||0, q=norm($('#lQ').value||'');
+  $('#lInfo').textContent=`Datos por mapa de ${L.fuente}, año ${L.anio}. Actualizado ${L.generado}. ${L._wt.size?'':'(El Mundial todavía no tiene mapas cargados, "Solo Mundial" muestra todo.)'}`;
+  let rows=Object.entries(L.jugadores).filter(([n,j])=>(!LS.rol||j.p===LS.rol)&&(LS.wld!=='1'||!L._wt.size||L._wt.has(j.t))&&(!q||norm(n+' '+j.t).includes(q)));
+  rows=rows.map(([n,j])=>{ const a=lolSample(n,LS.n), all=L._by[n]||[];
+    return {n,j,a,pj:a.length,avg:a.length?a.reduce((s,r)=>s+lv(r,LS.stat),0)/a.length:0,h:hitOf(a,LS.stat,line,LS.dir),ht:hitOf(all,LS.stat,line,LS.dir),last:all.slice(0,5).map(r=>lv(r,LS.stat))}; })
+    .filter(x=>x.pj>=3).sort((x,y)=>(y.h??-1)-(x.h??-1)||(y.ht??-1)-(x.ht??-1));
+  T.innerHTML='<tr><th style="text-align:left">Jugador</th><th style="text-align:left">Equipo</th><th>Rol</th><th>Mapas</th><th>Prom.</th><th>Hit muestra</th><th>Hit año</th><th style="text-align:left">Últimos 5</th></tr>'+
+    rows.slice(0,300).map(x=>`<tr data-lj="${escH(x.n)}" style="cursor:pointer"><td style="text-align:left"><b>${escH(x.n)}</b></td><td style="text-align:left">${escH(x.j.t)}</td><td>${x.j.p||''}</td><td>${x.pj}</td><td>${x.avg.toFixed(1)}</td><td style="${hcol(x.h)}">${pc(x.h)}</td><td style="${hcol(x.ht)}">${pc(x.ht)}</td><td style="text-align:left">${x.last.map(v=>`<span style="display:inline-block;min-width:22px;${(LS.dir==='o'?v>line:v<line)?'color:var(--green)':'color:var(--red)'};font-weight:700">${v}</span>`).join('')}</td></tr>`).join('');
+  const opts=rows.slice().sort((x,y)=>x.n.localeCompare(y.n)).map(x=>`<option value="${escH(x.n)}">${escH(x.n)} (${escH(x.j.t)} ${x.j.p||''})</option>`).join('');
+  ['#vsA','#vsB'].forEach((s,i)=>{ const e=$(s), v=e.value; e.innerHTML=opts; if(v&&[...e.options].some(o=>o.value===v)) e.value=v; else if(e.options[i]) e.selectedIndex=i; });
+  renderVs(); if(LS.sel) renderLolDet(LS.sel);
+}
+function renderVs(){
+  const L=lolData(); if(!L) return; const A=$('#vsA').value, B=$('#vsB').value; if(!A||!B) return;
+  const st=LS.stat==='km'||LS.stat==='ke'?'k':LS.stat, nm={k:'kills',d:'muertes',a:'asistencias',ka:'kills + asist.'}[st];
+  const a=lolSample(A,LS.n).map(r=>lv(r,st)), b=lolSample(B,LS.n).map(r=>lv(r,st));
+  if(!a.length||!b.length){ $('#vsOut').innerHTML='<div class="mut">Sin mapas en esa muestra.</div>'; return; }
+  let wa=0,wb=0,e=0; a.forEach(x=>b.forEach(y=>{ x>y?wa++:x<y?wb++:e++; })); const t=a.length*b.length;
+  const avg=v=>(v.reduce((s,x)=>s+x,0)/v.length).toFixed(1);
+  const h2h=(L._by[A]||[]).filter(r=>(L._by[B]||[]).some(q=>q[13]===r[13]&&q[1]!==r[1])).map(r=>[lv(r,st),lv((L._by[B]).find(q=>q[13]===r[13]),st)]);
+  const fair=p=>p>0?(1/p).toFixed(2):'-';
+  $('#vsOut').innerHTML=`<table class="tbl"><tr><th style="text-align:left">Jugador</th><th>Mapas</th><th>Prom. ${nm}</th><th>Gana el versus</th><th>Cuota justa</th></tr>
+  <tr><td style="text-align:left"><b>${escH(A)}</b></td><td>${a.length}</td><td>${avg(a)}</td><td style="${hcol(wa/t)}">${pc(wa/t)}</td><td>${fair(wa/(wa+wb))}</td></tr>
+  <tr><td style="text-align:left"><b>${escH(B)}</b></td><td>${b.length}</td><td>${avg(b)}</td><td style="${hcol(wb/t)}">${pc(wb/t)}</td><td>${fair(wb/(wa+wb))}</td></tr></table>
+  <div class="mut" style="font-size:12px;margin-top:8px">Empate: ${pc(e/t)}. La cuota justa no cuenta el empate (en Stake suele devolverse o perder, fijate la regla). ${h2h.length?`Cara a cara: ${h2h.length} mapas, ${escH(A)} ${h2h.filter(x=>x[0]>x[1]).length} y ${escH(B)} ${h2h.filter(x=>x[1]>x[0]).length}.`:'Nunca se cruzaron este año.'}</div>`;
+}
+function renderLolDet(n){
+  const L=lolData(), a=L._by[n]||[], d=$('#lDet'); LS.sel=n; d.classList.remove('hidden'); const line=parseFloat($('#lLine').value)||0;
+  d.innerHTML=`<h3 style="margin:0 0 10px">${escH(n)} · ${escH(L.jugadores[n].t)} · ${L.jugadores[n].p||''}</h3><div class="tscroll"><table class="tbl"><tr><th style="text-align:left">Fecha</th><th style="text-align:left">Liga</th><th style="text-align:left">Rival</th><th style="text-align:left">Campeón</th><th>Res.</th><th>K</th><th>D</th><th>A</th><th>Kills mapa</th><th>Min</th></tr>`+
+   a.map(r=>{ const ok=LS.dir==='o'?lv(r,LS.stat)>line:lv(r,LS.stat)<line; return `<tr><td style="text-align:left">${r[2].slice(5)}</td><td style="text-align:left">${r[3]}</td><td style="text-align:left">${escH(r[4])}</td><td style="text-align:left">${escH(r[5])}</td><td>${r[6]?'G':'P'}</td><td>${r[7]}</td><td>${r[8]}</td><td>${r[9]}</td><td>${r[11]}</td><td>${r[12]}</td></tr>`.replace('<tr>',`<tr style="box-shadow:inset 3px 0 0 ${ok?'var(--green)':'var(--red)'}">`); }).join('')+'</table></div>';
+}
+['#lDir','#lN','#lRol','#lWld'].forEach(id=>$(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); LS[{'#lDir':'dir','#lN':'n','#lRol':'rol','#lWld':'wld'}[id]]=b.dataset.v; renderLol(); }));
+$('#lStat').onchange=e=>{ LS.stat=e.target.value; $('#lLine').value={k:2.5,d:2.5,a:5.5,ka:8.5,km:27.5,ke:14.5}[LS.stat]; renderLol(); };
+$('#lLine').onchange=renderLol; $('#lQ').oninput=renderLol; $('#vsA').onchange=renderVs; $('#vsB').onchange=renderVs;
+$('#v-lol .stepper').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const i=$('#lLine'); i.value=Math.max(0,(parseFloat(i.value)||0)+(b.dataset.s==='+'?1:-1)); renderLol(); });
+$('#ltbl').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-lj]'); if(tr){ renderLolDet(tr.dataset.lj); $('#lDet').scrollIntoView({behavior:'smooth'}); } });
 </script>
 </body>
 </html>
