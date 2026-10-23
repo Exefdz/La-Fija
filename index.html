@@ -1505,7 +1505,7 @@ function lolSample(name,n){
   if(n==='W') return a.filter(r=>r[3]==='WLDs');
   if(n==='T') return a; return a.slice(0,+n);
 }
-function hitOf(a,stat,line,dir){ if(!a.length) return null; const h=a.filter(r=>dir==='o'?lv(r,stat)>line:lv(r,stat)<line).length; return h/a.length; }
+function lolHit(a,stat,line,dir){ if(!a.length) return null; const h=a.filter(r=>dir==='o'?lv(r,stat)>line:lv(r,stat)<line).length; return h/a.length; }
 const pc=x=>x==null?'-':Math.round(x*100)+'%';
 const hcol=x=>x==null?'':x>=.8?'color:var(--green);font-weight:800':x>=.65?'color:var(--amber);font-weight:700':'color:var(--red)';
 function renderLol(){
@@ -1515,7 +1515,7 @@ function renderLol(){
   $('#lInfo').textContent=`Datos por mapa de ${L.fuente}, año ${L.anio}. Actualizado ${L.generado}. ${L._wt.size?'':'(El Mundial todavía no tiene mapas cargados, "Solo Mundial" muestra todo.)'}`;
   let rows=Object.entries(L.jugadores).filter(([n,j])=>(!LS.rol||j.p===LS.rol)&&(LS.wld!=='1'||!L._wt.size||L._wt.has(j.t))&&(!q||norm(n+' '+j.t).includes(q)));
   rows=rows.map(([n,j])=>{ const a=lolSample(n,LS.n), all=L._by[n]||[];
-    return {n,j,a,pj:a.length,avg:a.length?a.reduce((s,r)=>s+lv(r,LS.stat),0)/a.length:0,h:hitOf(a,LS.stat,line,LS.dir),ht:hitOf(all,LS.stat,line,LS.dir),last:all.slice(0,5).map(r=>lv(r,LS.stat))}; })
+    return {n,j,a,pj:a.length,avg:a.length?a.reduce((s,r)=>s+lv(r,LS.stat),0)/a.length:0,h:lolHit(a,LS.stat,line,LS.dir),ht:lolHit(all,LS.stat,line,LS.dir),last:all.slice(0,5).map(r=>lv(r,LS.stat))}; })
     .filter(x=>x.pj>=3).sort((x,y)=>(y.h??-1)-(x.h??-1)||(y.ht??-1)-(x.ht??-1));
   T.innerHTML='<tr><th style="text-align:left">Jugador</th><th style="text-align:left">Equipo</th><th>Rol</th><th>Mapas</th><th>Prom.</th><th>Hit muestra</th><th>Hit año</th><th style="text-align:left">Últimos 5</th></tr>'+
     rows.slice(0,300).map(x=>`<tr data-lj="${escH(x.n)}" style="cursor:pointer"><td style="text-align:left"><b>${escH(x.n)}</b></td><td style="text-align:left">${escH(x.j.t)}</td><td>${x.j.p||''}</td><td>${x.pj}</td><td>${x.avg.toFixed(1)}</td><td style="${hcol(x.h)}">${pc(x.h)}</td><td style="${hcol(x.ht)}">${pc(x.ht)}</td><td style="text-align:left">${x.last.map(v=>`<span style="display:inline-block;min-width:22px;${(LS.dir==='o'?v>line:v<line)?'color:var(--green)':'color:var(--red)'};font-weight:700">${v}</span>`).join('')}</td></tr>`).join('');
