@@ -103,6 +103,9 @@ def leaguepedia():
         d = ses.get(API, params={"action": "cargoquery", "format": "json", "limit": 100, "tables": "TournamentRosters",
                                  "fields": "Team", "where": f'OverviewPage LIKE "{ANIO} Season World Championship%"'}, timeout=60).json()
         MUNDIAL = sorted({x["title"]["Team"] for x in d.get("cargoquery", [])})
+        if not MUNDIAL and os.path.exists("data/lol.js"):   # si falla la consulta, mantener la lista anterior
+            v = open("data/lol.js", encoding="utf-8").read()
+            MUNDIAL = json.loads(v[v.index("{"):v.rstrip().rstrip(";").rindex("}") + 1]).get("mundial", [])
         print("Equipos del Mundial:", len(MUNDIAL))
     except Exception as e:
         print("No pude leer los equipos del Mundial:", e)
