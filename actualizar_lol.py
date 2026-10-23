@@ -63,7 +63,8 @@ def leaguepedia():
               "tables": "ScoreboardGames=SG,ScoreboardPlayers=SP", "join_on": "SG.GameId=SP.GameId",
               "fields": "SP.Link=jug,SP.Team=eq,SP.Role=rol,SP.Champion=champ,SP.Kills=k,SP.Deaths=d,SP.Assists=a,"
                         "SP.PlayerWin=win,SG.DateTime_UTC=fecha,SG.Team1=t1,SG.Team2=t2,SG.Team1Kills=k1,"
-                        "SG.Team2Kills=k2,SG.Gamelength_Number=mins,SG.OverviewPage=pag,SG.GameId=gid,SG.N_GameInMatch=mapa,SG.Patch=parche",
+                        "SG.Team2Kills=k2,SG.Gamelength_Number=mins,SG.OverviewPage=pag,SG.GameId=gid,SG.N_GameInMatch=mapa,SG.Patch=parche,"
+                        "SG.Team1Towers=to1,SG.Team2Towers=to2,SG.Team1Dragons=dr1,SG.Team2Dragons=dr2,SG.Team1Barons=ba1,SG.Team2Barons=ba2",
               "where": where, "order_by": "SG.DateTime_UTC,SG.GameId"}
     filas, off, ses = [], 0, requests.Session()
     ses.headers["User-Agent"] = "LaFija/1.0 (props personales)"
@@ -91,7 +92,9 @@ def leaguepedia():
             filas.append([re.sub(r"\s*\(.*\)$", "", x["jug"]), x["eq"], x["fecha"][:10], liga_de(x["pag"]),
                           x["t2"] if propio else x["t1"], x["champ"], 1 if x["win"] == "Yes" else 0, k, de, a,
                           k1 if propio else k2, k1 + k2, round(float(x["mins"] or 0), 1), x["gid"],
-                          num(x["mapa"]) or 1, x["parche"] or "", LP_ROL[x["rol"]]])
+                          num(x["mapa"]) or 1, x["parche"] or "", LP_ROL[x["rol"]]]
+                         + ([num(x["to1"]), num(x["to2"]), num(x["dr1"]), num(x["dr2"]), num(x["ba1"]), num(x["ba2"])] if propio
+                            else [num(x["to2"]), num(x["to1"]), num(x["dr2"]), num(x["dr1"]), num(x["ba2"]), num(x["ba1"])]))
         print("Leaguepedia: van", len(filas))
         if len(rs) < 500: break
         off += 500; time.sleep(1.5)
@@ -150,7 +153,9 @@ def main():
             otro = "Red" if r["side"] == "Blue" else "Blue"
             filas.append([r["playername"], r["teamname"], r["date"][:10], r["league"], nombre.get(otro, ""),
                           r["champion"], num(r["result"]), k, d, a, tk.get(r["side"]), total, mins, gid,
-                          num(r.get("game")) or 1, r.get("patch", ""), ROL[r["position"]]])
+                          num(r.get("game")) or 1, r.get("patch", ""), ROL[r["position"]],
+                          num(eq[r["side"]].get("towers")), num(eq[otro].get("towers")), num(eq[r["side"]].get("dragons")),
+                          num(eq[otro].get("dragons")), num(eq[r["side"]].get("barons")), num(eq[otro].get("barons"))])
     if fuente == "Leaguepedia":
         filas = leaguepedia()
     filas.sort(key=lambda x: (x[2], x[13]))
@@ -159,7 +164,8 @@ def main():
         jug[x[0]]["p"] = x[16]
 
     cols = ["jug", "equipo", "fecha", "liga", "rival", "campeon", "gano", "k", "d", "a",
-            "kills_equipo", "kills_mapa", "min", "gid", "mapa", "parche", "rol"]
+            "kills_equipo", "kills_mapa", "min", "gid", "mapa", "parche", "rol",
+            "torres_eq", "torres_riv", "dragones_eq", "dragones_riv", "barones_eq", "barones_riv"]
     out = {"generado": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%Y-%m-%d %H:%M"),
            "anio": ANIO, "fuente": fuente, "cols": cols, "mundial": MUNDIAL, "jugadores": jug, "g": filas}
     os.makedirs("data", exist_ok=True)
