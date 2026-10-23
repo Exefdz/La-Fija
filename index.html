@@ -1582,8 +1582,16 @@ function renderLolStake(){
         const wi=w.length?w.filter(r=>f(r[7])).length/w.length:1;
         out.push({pt,hora,mer:'Mapa '+m[1]+' · kills de '+k,sel:(x[1]==='Over'?'Más de ':'Menos de ')+ln,od,p:Math.min(y,l,w.length>=8?wi:1),det:`año ${pc(y)} · L20 ${pc(l)} · intl ${w.filter(r=>f(r[7])).length}/${w.length}`}); }); return; }
     if((m=name.match(/^Map (\d+) - Duel of Player Kills/)) && oc.length===2){ const ka=lolPl(oc[0][0]), kb=lolPl(oc[1][0]); if(!ka||!kb) return;
-      const a=L._by[ka].slice(0,40).map(r=>r[7]), b=L._by[kb].slice(0,40).map(r=>r[7]); let wa=0,wb=0; a.forEach(x=>b.forEach(y=>{ if(x>y) wa++; else if(x<y) wb++; })); const p=wa/(wa+wb);
-      [[oc[0],p,kb],[oc[1],1-p,ka]].forEach(([[nm,od],pp,riv])=>out.push({pt,hora,mer:'Mapa '+m[1]+' · versus de kills (empate devuelve)',sel:nm+' gana a '+riv,od,p:pp,det:'cruce de últimos 40 mapas'})); return; }
+      const A=L._by[ka].slice(0,60), B=L._by[kb].slice(0,60);
+      const cr=(sa,sb)=>{ let wa=0,wb=0; sa.forEach(x=>sb.forEach(y=>{ if(x[7]>y[7]) wa++; else if(x[7]<y[7]) wb++; })); return wa+wb?wa/(wa+wb):.5; };
+      const t1=lolTeam(P.n1), ea=lolTeam(L.jugadores[ka].t); let pw=null;
+      const ml=S.mk.find(z=>z[0]===i&&/Match Winner/.test(z[1])&&z[2].length===2);
+      if(ml){ const o1=ml[2].find(o=>lolTeam(o[0])===t1)||ml[2][0], o2=ml[2].find(o=>o!==o1); const p1=(1/o1[1])/((1/o1[1])+(1/o2[1])); pw=(ea===t1)?p1:1-p1; }
+      const pg=cr(A.filter(r=>r[6]),B.filter(r=>!r[6])), pl=cr(A.filter(r=>!r[6]),B.filter(r=>r[6]));
+      const p=pw==null?cr(A,B):pw*pg+(1-pw)*pl;
+      const det=pw==null?'cruce de últimos 60 mapas':`si gana su equipo ${pc(pg)} · si pierde ${pc(pl)} · chance de ganar ${pc(pw)}`;
+      const det2=pw==null?det:`si gana su equipo ${pc(1-pl)} · si pierde ${pc(1-pg)} · chance de ganar ${pc(1-pw)}`;
+      [[oc[0],p,kb,det],[oc[1],1-p,ka,det2]].forEach(([[nm,od],pp,riv,dd])=>out.push({pt,hora,mer:'Mapa '+m[1]+' · versus de kills (empate devuelve)',sel:nm+' gana a '+riv,od,p:pp,det:dd})); return; }
     if((m=name.match(/^Map (\d+) - Total Kills$/))){ const ta=lolTeam(P.n1), tb=lolTeam(P.n2); if(!ta||!tb) return; const v=[...L._teams[ta].slice(0,30),...L._teams[tb].slice(0,30)].map(r=>r[11]);
       oc.forEach(([o,od])=>{ const x=o.match(/(Over|Under) ([\d.]+)/); if(!x) return; const ln=+x[2]; const p=v.filter(z=>x[1]==='Over'?z>ln:z<ln).length/v.length;
         out.push({pt,hora,mer:'Mapa '+m[1]+' · kills totales',sel:(x[1]==='Over'?'Más de ':'Menos de ')+ln,od,p,det:'últimos 30 mapas de cada equipo'}); }); return; }
