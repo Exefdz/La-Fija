@@ -375,13 +375,12 @@ def nkey(n):
 
 def completar_con_espn(logs, actual, nombres):
     """Agrega los partidos que todavía no están, sacados de los box scores de ESPN."""
-    c_season, c_date = COLUMNAS.index("season"), COLUMNAS.index("date")
-    fechas_nba = {r[c_date] for r in logs if r[c_season] == actual}
-    desde = max(fechas_nba) if fechas_nba else f"{actual[:4]}-10-01"
-    d0 = datetime.strptime(desde, "%Y-%m-%d") + timedelta(days=1)
+    c_season, c_date, c_team = COLUMNAS.index("season"), COLUMNAS.index("date"), COLUMNAS.index("team")
+    # Se compara partido por partido (fecha + equipo), no por fecha: la NBA a veces
+    # publica solo algunos partidos de un día y el resto se perdía.
+    ya_estan = {(r[c_date], r[c_team]) for r in logs if r[c_season] == actual}
     hoy = ahora()
-    if (hoy - d0).days > 14:
-        d0 = hoy - timedelta(days=14)
+    d0 = max(hoy - timedelta(days=14), datetime.strptime(f"{actual[:4]}-10-01", "%Y-%m-%d"))
     por_nombre = {}
     for pid, n in nombres.items():
         por_nombre.setdefault(nkey(n), pid)
@@ -406,7 +405,7 @@ def completar_con_espn(logs, actual, nombres):
                 comp = ev["competitions"][0]
                 cs = {c["homeAway"]: c for c in comp["competitors"]}
                 ab = {k: ESPN_A_NBA.get(v["team"]["abbreviation"], v["team"]["abbreviation"]) for k, v in cs.items()}
-                if fecha in fechas_nba:
+                if all((fecha, e) in ya_estan for e in ab.values()):
                     continue
                 codigo = tipo_map.get((ev.get("season") or {}).get("type"), "REG")
                 summ = requests.get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
