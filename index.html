@@ -636,6 +636,8 @@ const st = {
   types:{PRE:true,REG:true,PO:true}, venue:'all', minMin:0, h2h:null, mate:null, mateMode:'all'
 };
 try{ const s = JSON.parse(localStorage.getItem('nbaprops')||'{}'); if(s.pid && PL[s.pid]) st.pid=s.pid; if(s.stat && SBY[s.stat]) st.stat=s.stat; }catch(e){}
+const TRK = (window.NBA&&window.NBA.trk) || {};
+const trkOf = (g,i)=>{ const d=TRK[g.date]; const x=d&&d[String(st.pid)]; return x&&x[i]!=null?x[i]:null; };
 const save = ()=>{ try{ localStorage.setItem('nbaprops',JSON.stringify({pid:st.pid,stat:st.stat})); }catch(e){} };
 
 /* ---------- utilidades ---------- */
@@ -769,8 +771,11 @@ function renderSummary(games){
   $('#sum').innerHTML = [
     ['Promedio',fmt(avg)],['Mediana',fmt(med)],['Máximo',n?Math.max(...v):'-'],['Mínimo',n?Math.min(...v):'-'],
     [(st.dir==='o'?'Over ':'Under ')+st.line, h.n?`<span class="${pctCls(h.pct)}">${h.hit}/${h.n}</span>`:'-'],
-    ['Min. prom.',fmt(n?games.reduce((a,g)=>a+g.min,0)/n:null)]
+    ['Min. prom.',fmt(n?games.reduce((a,g)=>a+g.min,0)/n:null)],
+    ...(()=>{ const i=st.stat==='ast'?0:st.stat==='reb'?1:-1; if(i<0) return []; const pv=games.map(g=>trkOf(g,i)).filter(x=>x!=null);
+      return pv.length?[[i?'Chances reb. prom.':'AST pot. prom.',`<span style="color:#6366f1">${fmt(pv.reduce((a,b)=>a+b,0)/pv.length)}</span>`]]:[]; })()
   ].map(([a,b])=>`<div><span>${a}</span><b class="num">${b}</b></div>`).join('');
+  const nT=$('#sum').children.length; $('#sum').style.gridTemplateColumns = nT>6&&innerWidth>760?`repeat(${nT},minmax(0,1fr))`:'';
 }
 function renderSide(games,base){
   const p=st.pid, team=J[p].t, ng=nextGame(team);
@@ -799,8 +804,6 @@ function renderSide(games,base){
     `<div class="note">Sobre los ${games.length} partidos de la muestra elegida. Entre paréntesis en el historial: AST potenciales y chances de rebote (solo esta temporada).</div>`;
 }
 const INTABLE=['min','pts','reb','ast','pra','fg3m','stl','blk','tov'];
-const TRK = D.trk || {};
-const trkOf = (g,i)=>{ const d=TRK[g.date]; const x=d&&d[String(st.pid)]; return x&&x[i]!=null?x[i]:null; };
 const potTag = (g,i)=>{ const v=trkOf(g,i); return v==null?'':`<span class="mut" style="font-size:11px" title="${i?'Chances de rebote':'Asistencias potenciales'}"> (${v})</span>`; };
 function renderLog(games){
   const k=st.stat;
@@ -898,6 +901,8 @@ function drawChart(games){
       <rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="${col}" opacity="${g.type==='PRE'?.7:1}"/>
       ${g.type==='PRE'?`<rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="url(#hatch)"/>`:''}
       <text x="${x(i)}" y="${bh>22?top+chartH-8:top+chartH-bh-6}" fill="${bh>22?'#ffffff':'#0f172a'}" font-size="12" font-weight="800" text-anchor="middle">${v}</text>
+      ${(()=>{ const ti=st.stat==='ast'?0:st.stat==='reb'?1:-1; const pv=ti<0?null:trkOf(g,ti); if(pv==null) return '';
+        return `<text x="${x(i)}" y="${Math.max(top+10,top+chartH-bh-(bh>22?6:22))}" fill="#6366f1" font-size="10.5" font-weight="700" text-anchor="middle">${ti?'chances':'pot.'} ${pv}</text>`; })()}
       <text x="${x(i)}" y="${labY+16}" fill="#94a3b8" font-size="10.5" font-weight="600" text-anchor="middle">${dfmt(g.date)}</text>
       <text x="${x(i)}" y="${labY+30}" fill="${g.type==='PRE'?'#94a3b8':'#334155'}" font-size="10.5" font-weight="700" text-anchor="middle">${g.type==='PRE'?'PRE ':''}${g.home?'':'@'}${g.opp}</text>
       <rect x="${x(i)-bw/2}" y="${minTop+minH-(g.min/maxMin)*minH}" width="${bw}" height="${(g.min/maxMin)*minH}" rx="5" fill="#dbe2ec"/>
