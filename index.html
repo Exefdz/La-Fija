@@ -361,6 +361,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
             <span><i style="background:var(--red)"></i>No pasó</span>
             <span><i style="background:repeating-linear-gradient(45deg,#94a3b8 0 2px,transparent 2px 4px);border:1px solid #94a3b8"></i>Pretemporada</span>
             <span><i style="background:#dbe2ec"></i>Minutos jugados (franja de abajo)</span>
+            <span id="legPot" style="display:none"><i style="background:rgba(148,163,184,.10);border:1.5px solid #94a3b8"></i><b id="legPotT" style="font-weight:600"></b></span>
           </div>
           <div class="sumrow" id="sum"></div>
         </div>
@@ -773,7 +774,7 @@ function renderSummary(games){
     [(st.dir==='o'?'Over ':'Under ')+st.line, h.n?`<span class="${pctCls(h.pct)}">${h.hit}/${h.n}</span>`:'-'],
     ['Min. prom.',fmt(n?games.reduce((a,g)=>a+g.min,0)/n:null)],
     ...(()=>{ const i=st.stat==='ast'?0:st.stat==='reb'?1:-1; if(i<0) return []; const pv=games.map(g=>trkOf(g,i)).filter(x=>x!=null);
-      return pv.length?[[i?'Chances reb. prom.':'AST pot. prom.',`<span style="color:#6366f1">${fmt(pv.reduce((a,b)=>a+b,0)/pv.length)}</span>`]]:[]; })()
+      return pv.length?[[i?'Reb. disputables':'AST potenciales',`<span>${fmt(pv.reduce((a,b)=>a+b,0)/pv.length)}</span>`]]:[]; })()
   ].map(([a,b])=>`<div><span>${a}</span><b class="num">${b}</b></div>`).join('');
   const nT=$('#sum').children.length; $('#sum').style.gridTemplateColumns = nT>6&&innerWidth>760?`repeat(${nT},minmax(0,1fr))`:'';
 }
@@ -878,7 +879,11 @@ function drawChart(games){
   const slot = Math.max(34, Math.min(70, W0/n)); const W = Math.max(W0, slot*n+56);
   const H=330, top=22, chartH=220, padL=44, padR=12, labY=top+chartH, minTop=labY+46, minH=34;
   const vals=games.map(g=>val(g,k));
-  const vmax = Math.max(...vals, st.line, 1)*1.15;
+  const tI = k==='ast'?0:k==='reb'?1:-1;
+  const pots = games.map(g=>tI<0?null:trkOf(g,tI));
+  { const lp=document.getElementById('legPot'); if(lp){ const hay=pots.some(x=>x!=null); lp.style.display=hay?'':'none';
+    document.getElementById('legPotT').textContent = tI===1?'Rebotes disputables (lo que pudo agarrar)':'Asistencias potenciales (si metían los tiros)'; } }
+  const vmax = Math.max(...vals, ...pots.filter(x=>x!=null), st.line, 1)*1.15;
   const y = v => top + chartH - (v/vmax)*chartH;
   const bw = Math.min(46, ((W-padL-padR)/n)*0.68);
   const x = i => padL + ((W-padL-padR)/n)*(i+.5);
@@ -898,11 +903,11 @@ function drawChart(games){
     const yy=y(Math.max(v,0)), bh=Math.max(top+chartH-yy, v===0?3:0);
     s+=`<g class="bar" data-i="${i}">
       <rect x="${x(i)-bw/2-4}" y="${top}" width="${bw+8}" height="${H-top}" fill="transparent"/>
+      ${pots[i]!=null&&pots[i]>v?`<rect x="${x(i)-bw/2+.75}" y="${y(pots[i])}" width="${bw-1.5}" height="${top+chartH-y(pots[i])}" rx="8" fill="rgba(148,163,184,.10)" stroke="#94a3b8" stroke-width="1.5"/>
+      <text x="${x(i)}" y="${y(pots[i])-6}" fill="#475569" font-size="12" font-weight="800" text-anchor="middle">${pots[i]}</text>`:''}
       <rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="${col}" opacity="${g.type==='PRE'?.7:1}"/>
       ${g.type==='PRE'?`<rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="url(#hatch)"/>`:''}
       <text x="${x(i)}" y="${bh>22?top+chartH-8:top+chartH-bh-6}" fill="${bh>22?'#ffffff':'#0f172a'}" font-size="12" font-weight="800" text-anchor="middle">${v}</text>
-      ${(()=>{ const ti=st.stat==='ast'?0:st.stat==='reb'?1:-1; const pv=ti<0?null:trkOf(g,ti); if(pv==null) return '';
-        return `<text x="${x(i)}" y="${Math.max(top+10,top+chartH-bh-(bh>22?6:22))}" fill="#6366f1" font-size="10.5" font-weight="700" text-anchor="middle">${ti?'chances':'pot.'} ${pv}</text>`; })()}
       <text x="${x(i)}" y="${labY+16}" fill="#94a3b8" font-size="10.5" font-weight="600" text-anchor="middle">${dfmt(g.date)}</text>
       <text x="${x(i)}" y="${labY+30}" fill="${g.type==='PRE'?'#94a3b8':'#334155'}" font-size="10.5" font-weight="700" text-anchor="middle">${g.type==='PRE'?'PRE ':''}${g.home?'':'@'}${g.opp}</text>
       <rect x="${x(i)-bw/2}" y="${minTop+minH-(g.min/maxMin)*minH}" width="${bw}" height="${(g.min/maxMin)*minH}" rx="5" fill="#dbe2ec"/>
