@@ -56,7 +56,7 @@ def cargar_previos():
 PREVIOS = None
 
 try:
-    from nba_api.stats.endpoints import leaguegamelog, playerindex
+    from nba_api.stats.endpoints import leaguegamelog, playerindex, leaguedashptstats
 except ImportError:
     print("\n  Falta la librería nba_api. Corré primero 'instalar.bat' (o: pip install nba_api)\n")
     pausa()
@@ -459,6 +459,58 @@ def completar_con_espn(logs, actual, nombres):
     return extra
 
 
+def bajar_tracking(actual, logs):
+    """Asistencias potenciales y chances de rebote por partido (solo temporada actual).
+    Se guarda por fecha: {"YYYY-MM-DD": {pid: [ast_potenciales, chances_rebote]}}.
+    Solo baja las fechas que faltan y vuelve a bajar las 2 últimas."""
+    trk = dict((PREVIOS or {}).get("trk", {}))
+    fechas = sorted({r[3] for r in logs if r[7] == actual and r[8] == "REG"})
+    faltan = [f for f in fechas if f not in trk] + fechas[-2:]
+    faltan = sorted(set(faltan))[-(15 if EN_LA_NUBE else 40):]
+
+    def una(fecha, medida):
+        mdy = f"{fecha[5:7]}/{fecha[8:10]}/{fecha[:4]}"
+        def _f():
+            r = leaguedashptstats.LeagueDashPtStats(
+                pt_measure_type=medida, player_or_team="Player", per_mode_simple="Totals",
+                season=actual, season_type_all_star="Regular Season",
+                date_from_nullable=mdy, date_to_nullable=mdy,
+                timeout=20 if EN_LA_NUBE else 60)
+            d = r.get_normalized_dict()
+            return d[list(d)[0]]
+        filas = con_reintentos(_f, f"tracking {medida} {fecha}")
+        time.sleep(PAUSA_ENTRE_CONSULTAS)
+        return filas
+
+    def campo(fila, nombre, parecido):
+        if nombre in fila:
+            return fila[nombre]
+        for k, v in fila.items():
+            if parecido in k:
+                return v
+        return None
+
+    for fecha in faltan:
+        pas = una(fecha, "Passing")
+        reb = una(fecha, "Rebounding")
+        if pas is None and reb is None:
+            print("    la NBA no respondió el tracking, sigo la próxima vez")
+            break
+        dia = {}
+        for f in pas or []:
+            v = campo(f, "POTENTIAL_AST", "POTENTIAL")
+            if f.get("PLAYER_ID") and v is not None:
+                dia.setdefault(str(f["PLAYER_ID"]), [None, None])[0] = int(round(num(v) or 0))
+        for f in reb or []:
+            v = campo(f, "REB_CHANCES", "REB_CHANCE")
+            if f.get("PLAYER_ID") and v is not None:
+                dia.setdefault(str(f["PLAYER_ID"]), [None, None])[1] = int(round(num(v) or 0))
+        if dia:
+            trk[fecha] = dia
+            print(f"    tracking {fecha}: {len(dia)} jugadores")
+    return {f: v for f, v in trk.items() if f in set(fechas)}
+
+
 def main():
     global PREVIOS
     PREVIOS = cargar_previos()
@@ -562,7 +614,15 @@ def main():
         lesiones = PREVIOS["lesiones"]
         print("    mantengo el reporte de lesionados anterior")
 
+    print("  Bajando asistencias potenciales y chances de rebote...")
+    try:
+        trk = bajar_tracking(actual, logs)
+    except Exception as e:  # noqa
+        print(f"    x tracking: {e}")
+        trk = (PREVIOS or {}).get("trk", {})
+
     datos = {
+        "trk": trk,
         "lesiones": lesiones,
         "generado": ahora().strftime("%Y-%m-%d %H:%M"),
         "temporada": actual,

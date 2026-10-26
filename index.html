@@ -794,9 +794,14 @@ function renderSide(games,base){
   const avg = (arr,k)=>arr.length?arr.reduce((s,g)=>s+val(g,k),0)/arr.length:null;
   $('#avgs').innerHTML = ['pts','reb','ast','fg3m','pra','min'].map(k=>
     `<div class="frow"><span>${SBY[k].l}</span><b class="num">${fmt(avg(games,k))}</b></div>`).join('') +
-    `<div class="note">Sobre los ${games.length} partidos de la muestra elegida.</div>`;
+    [[0,'AST potenciales'],[1,'Chances de rebote']].map(([i,l])=>{ const v=games.map(g=>trkOf(g,i)).filter(x=>x!=null);
+      return v.length?`<div class="frow"><span>${l}</span><b class="num">${fmt(v.reduce((a,b)=>a+b,0)/v.length)}</b></div>`:''; }).join('') +
+    `<div class="note">Sobre los ${games.length} partidos de la muestra elegida. Entre paréntesis en el historial: AST potenciales y chances de rebote (solo esta temporada).</div>`;
 }
 const INTABLE=['min','pts','reb','ast','pra','fg3m','stl','blk','tov'];
+const TRK = D.trk || {};
+const trkOf = (g,i)=>{ const d=TRK[g.date]; const x=d&&d[String(st.pid)]; return x&&x[i]!=null?x[i]:null; };
+const potTag = (g,i)=>{ const v=trkOf(g,i); return v==null?'':`<span class="mut" style="font-size:11px" title="${i?'Chances de rebote':'Asistencias potenciales'}"> (${v})</span>`; };
 function renderLog(games){
   const k=st.stat;
   const cols=[['date','Fecha'],['type','Tipo'],['opp','Rival'],['wl','Res'],['min','MIN'],['pts','PTS'],['reb','REB'],['ast','AST'],['pra','PRA'],['fg3m','3PM'],['fg','FG'],['ft','FT'],['stl','STL'],['blk','BLK'],['tov','TO'],['pm','+/-']];
@@ -812,7 +817,8 @@ function renderLog(games){
       if(c==='fg3m') return c===k?hc(g):`${g.fg3m}/${g.fg3a}`;
       if(c==='pm') return (g.pm>0?'+':'')+g.pm;
       const v = c==='pra'?g.pts+g.reb+g.ast:g[c];
-      return c===k ? hc(g) : v;
+      const pot = c==='ast'?potTag(g,0):c==='reb'?potTag(g,1):'';
+      return (c===k ? hc(g) : v) + pot;
     };
     const extra = INTABLE.includes(k)?'':`<td>${hc(g)}</td>`;
     return `<tr>${cols.map(([c])=>`<td class="num">${cell(c)}</td>`).join('')}${extra}</tr>`;
