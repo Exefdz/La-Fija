@@ -552,6 +552,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 <div class="tip" id="tip"></div>
 
 <script src="data/datos.js"></script>
+<script src="data/trk.js"></script>
 <script src="data/cuotas.js"></script>
 <script src="data/roto.js"></script>
 <script src="data/lol.js"></script>
@@ -637,7 +638,7 @@ const st = {
   types:{PRE:true,REG:true,PO:true}, venue:'all', minMin:0, h2h:null, mate:null, mateMode:'all'
 };
 try{ const s = JSON.parse(localStorage.getItem('nbaprops')||'{}'); if(s.pid && PL[s.pid]) st.pid=s.pid; if(s.stat && SBY[s.stat]) st.stat=s.stat; }catch(e){}
-const TRK = (window.NBA&&window.NBA.trk) || {};
+const TRK = Object.assign({}, (window.NBA&&window.NBA.trk)||{}, window.TRK||{});
 const trkOf = (g,i)=>{ const d=TRK[g.date]; const x=d&&d[String(st.pid)]; return x&&x[i]!=null?x[i]:null; };
 const save = ()=>{ try{ localStorage.setItem('nbaprops',JSON.stringify({pid:st.pid,stat:st.stat})); }catch(e){} };
 
