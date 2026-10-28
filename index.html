@@ -1426,14 +1426,14 @@ function renderDiferencias(){
 }
 
 /* ---------- eventos ---------- */
-/* ---------- noticias y formaciones (solo en tus navegadores) ---------- */
+/* ---------- noticias y formaciones (visible para todos) ---------- */
 const RT = window.ROTO;
 const ns = {dia:null, q:''};
 function esYo(){ try{ if(location.hash==='#yo') localStorage.setItem('lafijaYo','1'); return !!(localStorage.getItem('lafijaStake') || localStorage.getItem('lafijaYo')); }catch(e){ return false; } }
 const escH = x => String(x==null?'':x).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pidN = n => (PID_BY_NAME[nkey(n||'')]||[])[0];
 function initNoticias(){
-  if(!RT || !esYo()) return;
+  if(!RT) return;
   const b = document.querySelector('.tabs button[data-v="noticias"]'); if(b) b.style.display='';
   const dias = Object.keys(RT.lineups||{}).sort(); ns.dia = dias[0]||null;
   $('#ntDia').innerHTML = dias.map((d,i)=>`<button data-d="${d}" class="${i?'':'on'}">${i?'Mañana':'Hoy'}</button>`).join('');
