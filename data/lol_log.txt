@@ -77,6 +77,6 @@ Leaguepedia: van 27500
 Leaguepedia: van 28000
 Leaguepedia: van 28500
 Leaguepedia: van 29000
-Leaguepedia: van 29030
+Leaguepedia: van 29070
 Equipos del Mundial: 19
-29030 filas, 465 jugadores, ligas: ['CBLOL', 'EWC', 'FST', 'LCK', 'LCP', 'LCS', 'LEC', 'LPL', 'LTA North', 'LTA South', 'MSI', 'WLDs']
+29070 filas, 465 jugadores, ligas: ['CBLOL', 'EWC', 'FST', 'LCK', 'LCP', 'LCS', 'LEC', 'LPL', 'LTA North', 'LTA South', 'MSI', 'WLDs']
