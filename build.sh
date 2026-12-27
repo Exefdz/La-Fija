@@ -8,3 +8,4 @@ cp data/datos.js web/data/
 [ -f data/roto.js ] && cp data/roto.js web/data/ || true
 [ -f data/trk.js ] && cp data/trk.js web/data/ || true
 [ -f data/lol.js ] && cp data/lol.js web/data/ || true
+[ -f data/sim.js ] && cp data/sim.js web/data/ || true
