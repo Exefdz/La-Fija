@@ -38,7 +38,17 @@ a{color:inherit}
 .smleg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin:8px 0 14px}.smleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .smaus{font-size:12px;color:var(--mut);margin-top:10px}
 .smtbl td,.smtbl th{padding:7px 8px;text-align:right;white-space:nowrap}.smtbl td:first-child,.smtbl th:first-child{text-align:left}
-.smpct{font-weight:800}.smok{color:var(--green);font-weight:700}.smno{color:var(--red);font-weight:700}
+.smpct{font-weight:800}
+.smtbl{border-collapse:collapse!important}.smtbl td,.smtbl th{border-radius:0!important}
+.smtbl th.gm,.smtbl td.gm{background:#ecfdf8}.smtbl th.gu,.smtbl td.gu{background:#fff4f4}
+.smtbl thead tr:first-child th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;text-align:center!important;border-bottom:0;padding-bottom:2px}
+.smtbl thead tr:first-child th.gm{color:var(--green);border-radius:10px 10px 0 0}.smtbl thead tr:first-child th.gu{color:var(--red);border-radius:10px 10px 0 0}
+.smtbl td.gm.first,.smtbl th.gm.first,.smtbl td.gu.first,.smtbl th.gu.first{border-left:2px solid #fff}
+.smtbl input.smo{width:58px;border:1px solid var(--line2);border-radius:8px;padding:4px 5px;background:#fff}
+.smval{display:inline-block;padding:2px 7px;border-radius:999px;font-weight:700;font-size:12px}
+.smval.si{background:var(--gt);color:var(--green)}.smval.no{background:var(--panel2);color:var(--mut)}
+.smhr{font-weight:700}.smleyenda{font-size:12px;color:var(--mut);margin:-4px 0 10px;line-height:1.5}
+.smok{color:var(--green);font-weight:700}.smno{color:var(--red);font-weight:700}
 .smctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0 12px}
 .smctl label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:4px}
 .smctl input,.smctl select{border:1px solid var(--line2);border-radius:10px;padding:7px 9px;font-size:13px}
@@ -1739,27 +1749,53 @@ function pintarJuego(g){
     <div class="smaus">${aus(A)}${dud(A)}<br>${aus(H)}${dud(H)}</div>`;
   pintarJugadores(g);
 }
+/* últimos 10 de la temporada, para comparar con la simulación */
+let PLG=null;
+function ult10(pid,mk,line,fecha){
+  if(!D) return null;
+  if(!PLG){ PLG={}; const C={}; D.cols.forEach((c,i)=>C[c]=i);
+    D.logs.forEach(r=>{ if(!r||r[C.type]!=='REG'||r[C.season]!==D.temporada) return; (PLG[r[C.pid]]||(PLG[r[C.pid]]=[])).push({d:r[C.date],pts:r[C.pts],reb:r[C.reb],ast:r[C.ast]}); });
+    Object.values(PLG).forEach(a=>a.sort((x,y)=>y.d.localeCompare(x.d))); }
+  const gs=(PLG[pid]||[]).filter(x=>x.d<fecha).slice(0,10); if(!gs.length) return null;
+  const v=x=>['pr','pa','ra','pra'].includes(mk)?(mk.includes('p')?x.pts:0)+(mk.includes('r')?x.reb:0)+(mk.includes('a')?x.ast:0):x[mk];
+  return {o:gs.filter(x=>v(x)>line).length,n:gs.length};
+}
+function valor(p,c){ if(!c||c<=1) return ''; const ev=p*c-1; return `<span class="smval ${ev>0?'si':'no'}">${ev>0?'+':''}${(ev*100).toFixed(0)}%</span>`; }
 function pintarJugadores(g){
   const R=real(), q=ST.q.toLowerCase(), mk=ST.mk;
   const jug=g.jug.filter(j=>!q||j.n.toLowerCase().includes(q));
   const filas=jug.map(j=>{
     const key=g.id+'|'+j.id+'|'+mk;
     const med=j.m[mk]; let line=ST.lineas[key]; if(line==null) line=Math.floor(med)+0.5;
+    const co=ST.lineas[key+'|o']||'', cu=ST.lineas[key+'|u']||'';
     const po=pOver(j.c[mk],line), pu=1-po;
-    const rr=R[g.fecha+'|'+j.id]; let res='';
+    const h=ult10(j.id,mk,line,g.fecha);
+    const hr=h?`<span class="smhr" style="color:${h.o/h.n>=0.7?'var(--green)':h.o/h.n<=0.3?'var(--red)':'var(--tx)'}">${h.o}/${h.n}</span>`:'<span class="mut">-</span>';
+    const rr=R[g.fecha+'|'+j.id]; let res='<td class="mut">-</td>';
     if(rr){ const vv=['pr','pa','ra','pra'].includes(mk)?(mk.includes('p')?rr.pts:0)+(mk.includes('r')?rr.reb:0)+(mk.includes('a')?rr.ast:0):rr[mk];
       res=`<td><b>${vv}</b> <span class="${vv>line?'smok':'smno'}">${vv>line?'más':'menos'}</span><br><small class="mut">${rr.min} min</small></td>`; }
-    else res='<td class="mut">-</td>';
     const col=po>=0.7?'var(--green)':po<=0.3?'var(--red)':'var(--tx)';
+    const colu=pu>=0.7?'var(--green)':pu<=0.3?'var(--red)':'var(--tx)';
     return `<tr><td><b>${esc(j.n)}</b>${j.duda?' <span title="En duda" style="color:var(--amber)">●</span>':''}<br><small class="mut">${j.t} · ${j.tit?'titular':'suplente'}</small></td>
       <td>${j.min.toFixed(1)}</td><td>${med.toFixed(1)}</td>
       <td><input type="number" step="0.5" min="0" value="${line}" data-k="${esc(key)}" style="width:64px;border:1px solid var(--line2);border-radius:8px;padding:4px 6px"></td>
-      <td class="smpct" style="color:${col}">${pct(po)}</td><td class="mut">${justa(po)}</td><td class="smpct">${pct(pu)}</td><td class="mut">${justa(pu)}</td>${res}</tr>`;
+      <td>${hr}</td>
+      <td class="gm first smpct" style="color:${col}">${pct(po)}</td><td class="gm mut">${justa(po)}</td>
+      <td class="gm"><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${co}" data-k="${esc(key)}|o"></td><td class="gm">${valor(po,+co)}</td>
+      <td class="gu first smpct" style="color:${colu}">${pct(pu)}</td><td class="gu mut">${justa(pu)}</td>
+      <td class="gu"><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${cu}" data-k="${esc(key)}|u"></td><td class="gu">${valor(pu,+cu)}</td>
+      ${res}</tr>`;
   }).join('');
   const opts=Object.entries(MK).map(([k,t])=>`<option value="${k}" ${k===mk?'selected':''}>${t}</option>`).join('');
-  $('#smPlayers').innerHTML=`<h3 style="margin:0 0 2px">Jugadores</h3><div class="mut" style="font-size:12px">Poné la línea de Stake y te dice en cuántas de las simulaciones la pasa. La cuota justa es la que debería pagar sin margen: si Stake paga más, hay valor.</div>
+  $('#smPlayers').innerHTML=`<h3 style="margin:0 0 2px">Jugadores</h3>
+    <div class="smleyenda"><b>Cómo se usa:</b> poné la línea de Stake. <b>Chance</b> es en cuántas de las simulaciones la pasa (o se queda abajo). <b>Cuota justa</b> es lo que debería pagar sin margen. Si cargás la <b>cuota de Stake</b>, en <b>Valor</b> te dice cuánto ganás o perdés por cada $100 a la larga: verde es que Stake paga más de lo que vale. <b>Últ. 10</b> son las veces que la pasó en sus últimos 10 partidos.</div>
     <div class="smctl"><label>Mercado<select id="smMk">${opts}</select></label><label>Buscar jugador<input id="smQ" value="${esc(ST.q)}" placeholder="Nombre" autocomplete="off"></label></div>
-    <div class="tscroll"><table class="tbl smtbl"><thead><tr><th>Jugador</th><th>Min</th><th>Media</th><th>Línea</th><th>Más</th><th>Cuota justa</th><th>Menos</th><th>Cuota justa</th><th>Real</th></tr></thead><tbody>${filas||'<tr><td colspan="9" class="mut">Sin jugadores</td></tr>'}</tbody></table></div>`;
+    <div class="tscroll"><table class="tbl smtbl"><thead>
+      <tr><th colspan="5"></th><th colspan="4" class="gm">▲ Más de la línea</th><th colspan="4" class="gu">▼ Menos de la línea</th><th></th></tr>
+      <tr><th>Jugador</th><th>Min</th><th>Media</th><th>Línea</th><th>Últ. 10</th>
+      <th class="gm first">Chance</th><th class="gm">Cuota justa</th><th class="gm">Cuota Stake</th><th class="gm">Valor</th>
+      <th class="gu first">Chance</th><th class="gu">Cuota justa</th><th class="gu">Cuota Stake</th><th class="gu">Valor</th><th>Real</th></tr></thead>
+      <tbody>${filas||'<tr><td colspan="14" class="mut">Sin jugadores</td></tr>'}</tbody></table></div>`;
 }
 document.addEventListener('click',e=>{
   const d=e.target.closest('#smDays button'); if(d){ ST.dia=d.dataset.d; ST.id=null; window.renderSim(); return; }
@@ -1767,7 +1803,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='smMk'){ ST.mk=e.target.value; guardar(); window.renderSim(); }
-  else if(e.target.matches('#smPlayers input[data-k]')){ ST.lineas[e.target.dataset.k]=+e.target.value; guardar(); window.renderSim(); }
+  else if(e.target.matches('#smPlayers input[data-k]')){ const v=e.target.value; if(v==='') delete ST.lineas[e.target.dataset.k]; else ST.lineas[e.target.dataset.k]=+v; guardar(); window.renderSim(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='smQ'){ ST.q=e.target.value; const g=(S.juegos||[]).find(x=>x.id===ST.id); if(g){ pintarJugadores(g); const i=$('#smQ'); i.focus(); i.setSelectionRange(i.value.length,i.value.length);} } });
 if(location.hash==='#simulador'){ setTimeout(()=>{const b=document.querySelector('.tabs button[data-v="simulador"]'); if(b) b.click();},60); }
