@@ -1920,7 +1920,7 @@ function pintarRanking(js){
       Object.keys(MK).forEach(mk=>{ lineasStake(j,mk).forEach(x=>{
         const po=pOver(j.c[mk],x.l);
         [['o',po,x.o],['u',1-po,x.u]].forEach(([s,p,c])=>{ if(!c||c<1.2||c>3.5) return; const ev=p*c-1;
-          if(ev>0.02&&ev<0.45&&!(c>=2.4&&p>=0.6)) items.push({g,j,mk,l:x.l,s,p,c,ev});   // si Stake y el modelo discrepan muchísimo, casi siempre es el modelo el que no sabe algo (rol nuevo, baja): se descarta }); }); }); }); });
+          if(ev>0.02&&ev<0.45&&!(c>=2.4&&p>=0.6)) items.push({g,j,mk,l:x.l,s,p,c,ev}); /* si Stake y el modelo discrepan muchísimo, casi siempre es el modelo el que no sabe algo: se descarta */ }); }); }); }); });
   // la mejor línea de cada jugador y mercado
   const mejor={}; items.forEach(it=>{ const k=it.g.id+it.j.id+it.mk+it.s; if(!mejor[k]||it.ev>mejor[k].ev) mejor[k]=it; });
   let lista=Object.values(mejor);
