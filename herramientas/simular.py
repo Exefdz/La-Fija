@@ -404,16 +404,20 @@ def main():
         l = les.get(str(pid))
         if not l:
             return False
+        c = (l.get('c') or '').lower()
+        # el parte más nuevo dice que juega (probable, disponible, sale del parte)
+        if any(x in c for x in ('probable', 'available', 'will play', 'cleared to play', 'good to go', 'off the injury report')):
+            return False
         if l.get('s') == 'Out':
             return True
-        c = (l.get('c') or '').lower()
         # "Day-To-Day" pero el parte dice que hoy no juega o que es dudoso
         return ('doubtful' in c) or (f'ruled out for {dia_en.lower()}' in c) or (f"won't play in {dia_en.lower()}" in c) \
             or (f'out for {dia_en.lower()}' in c and 'questionable' not in c)
 
     def duda(pid):
         l = les.get(str(pid))
-        return bool(l) and not fuera(pid)
+        c = ((l or {}).get('c') or '').lower()
+        return bool(l) and not fuera(pid) and not any(x in c for x in ('probable', 'available', 'will play', 'cleared to play', 'good to go', 'off the injury report'))
 
     MER = mercado(hoy)
     cal = list(D.get('calendario', []))
