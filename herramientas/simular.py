@@ -260,9 +260,27 @@ def simular_partido(ctx, H, A, mk, rng, n, fuera, duda, disponibles=None, muestr
         act.sort(key=lambda p: -p['min'])
         act = act[:11]
         min_aus = sum(p['min'] for p in aus)
-        tot = sum(p['min'] for p in act) or 1
+        # los minutos del que falta van sobre todo a los de su misma posición
+        grp = lambda pid: set((ctx.J.get(str(pid), {}).get('p') or '').replace('-', ''))
         for p in act:
-            p['min_hoy'] = min(40.0, p['min'] + min_aus * p['min'] / tot * 0.9)
+            p['min_hoy'] = p['min']
+        tot = sum(p['min'] for p in act) or 1
+        for a in aus:
+            ga = grp(a['pid'])
+            # centro: solo cuentan los otros centros; resto: cualquier letra en común
+            if 'C' in ga:
+                mismos = [p for p in act if 'C' in grp(p['pid']) and p['min'] >= 10]
+            else:
+                mismos = [p for p in act if ga & grp(p['pid']) and p['min'] >= 10]
+            tm = sum(p['min'] for p in mismos)
+            parte = 0.65 if tm >= 15 else 0.0
+            for p in act:
+                extra = a['min'] * 0.9 * (1 - parte) * p['min'] / tot
+                if parte and p in mismos:
+                    extra += min(12.0, a['min'] * 0.9 * parte * p['min'] / tm)
+                p['min_hoy'] += extra
+        for p in act:
+            p['min_hoy'] = min(40.0, p['min_hoy'])
         s = sum(p['min_hoy'] for p in act) or 1
         for p in act:
             p['min_hoy'] = min(42.0, p['min_hoy'] * 240.0 / s)
