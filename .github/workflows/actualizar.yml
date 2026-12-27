@@ -2,10 +2,10 @@ name: Actualizar datos
 
 on:
   schedule:
-    # Horario de Argentina: 05:30 (recalibra) y cada hora de 12:20 a 00:20 (partes médicos, cuotas y simulación)
+    # Horario de Argentina: 05:30 (recalibra) y cada 10 minutos de 12:00 a 02:00
     - cron: "30 8 * * *"
-    - cron: "20 15-23 * * *"
-    - cron: "20 0-3 * * *"
+    - cron: "*/10 15-23 * * *"
+    - cron: "*/10 0-4 * * *"
   workflow_dispatch:
 
 permissions:
