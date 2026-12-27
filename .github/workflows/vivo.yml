@@ -1,0 +1,49 @@
+name: En vivo (cada 10 minutos)
+
+# GitHub no respeta horarios de cada 10 minutos, así que arranca una vez por hora
+# y adentro repite la actualización 6 veces, una cada ~10 minutos.
+on:
+  schedule:
+    - cron: "3 15-23 * * *"
+    - cron: "3 0-4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+jobs:
+  vivo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar
+        run: pip install nba_api requests numpy
+      - name: Actualizar cada 10 minutos durante una hora
+        env:
+          CI: "1"
+        run: |
+          git config user.name "La Fija bot"
+          git config user.email "actions@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            inicio=$(date +%s)
+            echo "=== Vuelta $i: $(TZ=America/Argentina/Buenos_Aires date '+%H:%M') ==="
+            git pull -q --rebase origin main || true
+            python actualizar.py || echo "datos: falló, sigo"
+            python actualizar_telegram.py || echo "telegram: falló, sigo"
+            python herramientas/simular.py || echo "simulación: falló, sigo"
+            git add data/datos.js data/sim.js
+            [ -f data/telegram.js ] && git add data/telegram.js || true
+            if ! git diff --cached --quiet; then
+              git commit -q -m "En vivo $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
+              git pull -q --rebase origin main && git push -q origin main || echo "no se pudo subir, sigo"
+            fi
+            [ $i -lt 6 ] && sleep $(( 600 - ( $(date +%s) - inicio ) > 30 ? 600 - ( $(date +%s) - inicio ) : 30 ))
+          done
