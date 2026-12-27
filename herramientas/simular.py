@@ -206,10 +206,18 @@ class Contexto:
             reciente = sum(1 for i in jugados if i < 5)
             w = [wm ** ult[g['gid']] for g in rows]
             mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / sum(w)
+            vuelve = False
             if reciente < 3:
-                wt = sum(wm ** i for i in range(len(gs)))
-                mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / wt
-            out.append({'pid': pid, 'min': mins, 'reciente': reciente, 'n': len(rows)})
+                # titular que vuelve de lesión: sus minutos normales cuando juega
+                prev = [g for g in todos if g['team'] == team and (g['min'] or 0) > 0][:10]
+                avg_prev = sum(g['min'] for g in prev) / len(prev) if prev else 0
+                if len(prev) >= 6 and avg_prev >= 22:
+                    mins = avg_prev * 0.93
+                    vuelve = True
+                else:
+                    wt = sum(wm ** i for i in range(len(gs)))
+                    mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / wt
+            out.append({'pid': pid, 'min': mins, 'reciente': reciente, 'n': max(len(rows), 2 if vuelve else 0), 'vuelve': vuelve})
         return out
 
     def tasas(self, pid):
