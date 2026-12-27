@@ -347,6 +347,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .gl:hover{background:var(--panel2)}
 .gl .t{margin-left:auto;color:var(--mut);font-size:12px;font-weight:600;text-align:right}
 .gl b{font-weight:800}
+.smtabs{margin:12px 0 4px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -547,14 +548,15 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
     <div class="card pad">
       <h2 style="margin:0 0 4px">Simulador</h2>
       <div class="mut" style="font-size:13px" id="smInfo">Cada partido, jugado miles de veces con sus bajas, sus minutos y su ritmo.</div>
+      <div class="seg smtabs" id="smTabs"><button data-t="partido">🏀 Partido</button><button data-t="suben">📈 Los que más suben</button><button data-t="ranking">🏆 Ranking de valor</button><button data-t="ticket">🎟️ Ticket <span id="smTkN"></span></button></div>
       <div class="smdays" id="smDays"></div>
       <div class="smgames" id="smGames"></div>
     </div>
-    <div class="card pad" id="smUps" style="margin-top:20px"></div>
-    <div class="card pad" id="smRank" style="margin-top:20px"></div>
-    <div class="card pad" id="smTicket" style="margin-top:20px"></div>
-    <div class="card pad" id="smGame" style="margin-top:20px"></div>
-    <div class="card pad" id="smPlayers" style="margin-top:20px"></div>
+    <div class="card pad smtab" data-t="partido" id="smGame" style="margin-top:20px"></div>
+    <div class="card pad smtab" data-t="partido" id="smPlayers" style="margin-top:20px"></div>
+    <div class="card pad smtab" data-t="suben" id="smUps" style="margin-top:20px"></div>
+    <div class="card pad smtab" data-t="ranking" id="smRank" style="margin-top:20px"></div>
+    <div class="card pad smtab" data-t="ticket partido ranking suben" id="smTicket" style="margin-top:20px"></div>
   </section>
   <section id="v-buscador" class="hidden">
     <div class="card">
@@ -1724,7 +1726,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const MK={pts:'Puntos',reb:'Rebotes',ast:'Asistencias',pra:'PRA',pr:'Puntos + Rebotes',pa:'Puntos + Asistencias',ra:'Asistencias + Rebotes'};
 const MKC={pts:'pts',reb:'reb',ast:'ast',pra:'PRA',pr:'P+R',pa:'P+A',ra:'A+R'};
 const NEGRA=['jaylen brown','zaccharie risacher','wendell carter jr','fred vanvleet','christian braun'];
-const ST={dia:null,id:null,mk:'pts',q:'',lineas:{},ticket:[],rk:'bajas'};
+const ST={dia:null,id:null,mk:'pts',q:'',lineas:{},ticket:[],rk:'bajas',tab:'partido'};
 try{Object.assign(ST,JSON.parse(localStorage.getItem('lafijaSim')||'{}'));}catch(e){}
 if(!Array.isArray(ST.ticket)) ST.ticket=[];
 const guardar=()=>{try{localStorage.setItem('lafijaSim',JSON.stringify({mk:ST.mk,lineas:ST.lineas,ticket:ST.ticket,rk:ST.rk}));}catch(e){}};
@@ -1829,8 +1831,17 @@ window.renderSim=function(){
   pintarRanking(js);
   pintarJuego(js.find(g=>g.id===ST.id));
   pintarTicket();
+  pestanas();
 };
-function botonStake(){ const a=document.querySelector('.stkbtn'); return a?`(si no lo tenés, arrastrá este a la barra de favoritos: <a class="stkbtn" href="${a.getAttribute('href')}" onclick="return false">Stake → La Fija</a>)`:''; }
+function pestanas(){
+  document.querySelectorAll('#smTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===ST.tab));
+  document.querySelectorAll('#v-simulador .smtab').forEach(d=>{ const ts=d.dataset.t.split(' ');
+    const ver=ts.includes(ST.tab) && !(d.id==='smTicket' && ST.tab!=='ticket' && !ST.ticket.length);
+    d.style.display=ver?'':'none'; });
+  const n=$('#smTkN'); if(n) n.textContent=ST.ticket.length?'('+ST.ticket.length+')':'';
+  $('#smGames').style.display=ST.tab==='partido'?'':'none';
+}
+function botonStake(){ const a=document.querySelector('.stkbtn'); return a?`(si no lo tenés, arrastrá este a la barra de favoritos: <a class="stkbtn" href="${esc(a.getAttribute('href'))}" onclick="return false">Stake → La Fija</a>)`:''; }
 function pintarJuego(g){
   if(!g){ $('#smGame').innerHTML=''; $('#smPlayers').innerHTML=''; return; }
   const r=g.res, H=g.home, A=g.away;
@@ -1966,11 +1977,12 @@ function pintarTicket(){
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
   const d=e.target.closest('#smDays button'); if(d){ ST.dia=d.dataset.d; ST.id=null; window.renderSim(); return; }
+  const tb=e.target.closest('#smTabs button'); if(tb){ ST.tab=tb.dataset.t; guardar(); pestanas(); window.scrollTo({top:0,behavior:'smooth'}); return; }
   const b=e.target.closest('#smGames button'); if(b){ ST.id=b.dataset.id; window.renderSim(); return; }
   const r=e.target.closest('#smRk button'); if(r){ ST.rk=r.dataset.v; guardar(); window.renderSim(); return; }
-  const a=e.target.closest('.smadd'); if(a){ try{ agregar(JSON.parse(a.dataset.add)); }catch(err){} pintarTicket(); a.textContent='✓'; return; }
-  const x=e.target.closest('.smdel'); if(x){ ST.ticket.splice(+x.dataset.del,1); guardar(); pintarTicket(); return; }
-  if(e.target.id==='smClr'){ ST.ticket=[]; guardar(); pintarTicket(); }
+  const a=e.target.closest('.smadd'); if(a){ try{ agregar(JSON.parse(a.dataset.add)); }catch(err){} pintarTicket(); a.textContent='✓'; pestanas(); return; }
+  const x=e.target.closest('.smdel'); if(x){ ST.ticket.splice(+x.dataset.del,1); guardar(); pintarTicket(); pestanas(); return; }
+  if(e.target.id==='smClr'){ ST.ticket=[]; guardar(); pintarTicket(); pestanas(); }
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='smMk'){ ST.mk=e.target.value; guardar(); window.renderSim(); }
