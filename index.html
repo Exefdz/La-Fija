@@ -347,7 +347,9 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .gl:hover{background:var(--panel2)}
 .gl .t{margin-left:auto;color:var(--mut);font-size:12px;font-weight:600;text-align:right}
 .gl b{font-weight:800}
-.smtabs{margin:12px 0 4px;flex-wrap:wrap}
+.smtabs{margin:14px 0 6px;flex-wrap:wrap;gap:8px;display:flex}
+.smtabs button{font-size:16px;font-weight:700;padding:12px 20px;border-radius:12px}
+@media(max-width:700px){.smtabs button{font-size:14px;padding:10px 14px;flex:1 1 45%}}
 </style>
 </head>
 <body>
