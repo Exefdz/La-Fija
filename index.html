@@ -2046,6 +2046,14 @@ function pintarSuben(js){
     <div class="smleyenda">Jugadores que hoy van a jugar más minutos y producir más de lo normal porque faltan compañeros. Tachado: lo que hacen normalmente. En negrita: lo que da el simulador para hoy. Son las líneas donde Stake suele quedarse atrás.</div>
     <div class="smrks">${L.slice(0,15).map(([g,j,u])=>filaSube(g,j,u)).join('')||'<div class="mut">Hoy no hay cambios grandes de rol en los partidos que faltan.</div>'}</div>`;
 }
+
+/* unders: solo las justificadas. Nada de líneas chicas de titulares, donde un rebote suelto te mata */
+function underJustificada(j,mk,l,p){
+  if(p<0.68) return false;
+  const chica={reb:8.5,ast:7.5,ra:10.5,pts:14.5,pr:18.5,pa:18.5,pra:22.5}[mk]||9;
+  if((j.min||0)>=24 && l<chica) return false;
+  return true;
+}
 /* ---------- ranking de valor del día ---------- */
 function pintarRanking(js){
   const sk=stake(), el=$('#smRank');
@@ -2056,7 +2064,7 @@ function pintarRanking(js){
       Object.keys(MK).forEach(mk=>{ lineasStake(j,mk).forEach(x=>{
         const po=pOver(j.c[mk],x.l);
         [['o',po,x.o],['u',1-po,x.u]].forEach(([s,p,c])=>{ if(!c||c<1.2||c>3.5) return; const ev=p*c-1;
-          if(ev>0.02&&ev<0.45&&!(c>=2.4&&p>=0.6)) items.push({g,j,mk,l:x.l,s,p,c,ev}); /* si Stake y el modelo discrepan muchísimo, casi siempre es el modelo el que no sabe algo: se descarta */ }); }); }); }); });
+          if(s==='u'&&!underJustificada(j,mk,x.l,p)) return; if(ev>0.02&&ev<0.45&&!(c>=2.4&&p>=0.6)) items.push({g,j,mk,l:x.l,s,p,c,ev}); /* si Stake y el modelo discrepan muchísimo, casi siempre es el modelo el que no sabe algo: se descarta */ }); }); }); }); });
   // la mejor línea de cada jugador y mercado
   const mejor={}; items.forEach(it=>{ const k=it.g.id+it.j.id+it.mk+it.s; if(!mejor[k]||it.ev>mejor[k].ev) mejor[k]=it; });
   let lista=Object.values(mejor);
@@ -2071,7 +2079,7 @@ function pintarRanking(js){
       <div class="smrkn"><span>Stake <b>${it.c.toFixed(2)}</b></span><span>Chance <b>${pct(it.p)}</b></span><span>Justa <b>${justa(it.p)}</b></span><span>Últ. 10 ${hrHtml(h)}</span></div></div>
       <div class="smrkv"><span class="smval si">+${(it.ev*100).toFixed(0)}%</span><button class="smadd" data-add='${esc(JSON.stringify({g:it.g.id,pid:it.j.id,mk:it.mk,l:it.l,s:it.s,c:it.c}))}'>+ ticket</button></div></div>`; }).join('');
   el.innerHTML=`<h3 style="margin:0 0 2px">🏆 Ranking de valor del día</h3>
-    <div class="smleyenda">Las líneas de Stake donde el simulador ve más chance de la que paga la cuota, en los partidos que todavía no empezaron. 🎁 = regalo: valor de 10% o más con chance de 65% o más. Excluye la lista negra y las líneas donde Stake y el modelo discrepan demasiado (valor de 45% o más), porque ahí casi siempre el modelo no está viendo algo.</div>
+    <div class="smleyenda">Las líneas de Stake donde el simulador ve más chance de la que paga la cuota, en los partidos que todavía no empezaron. 🎁 = regalo: valor de 10% o más con chance de 65% o más. Excluye la lista negra, las unders de líneas chicas de titulares (solo quedan unders con margen) y las líneas donde Stake y el modelo discrepan demasiado (valor de 45% o más), porque ahí casi siempre el modelo no está viendo algo.</div>
     <div class="seg" id="smRk" style="margin-bottom:12px"><button data-v="todo" class="${ST.rk==='todo'?'on':''}">Todas</button><button data-v="bajas" class="${ST.rk==='bajas'?'on':''}">Cuota baja (hasta 1,65)</button><button data-v="seguras" class="${ST.rk==='seguras'?'on':''}">Chance 70% o más</button></div>
     <div class="smrks">${tarjetas||'<div class="mut">No hay líneas con valor en los partidos que faltan.</div>'}</div>`;
 }
