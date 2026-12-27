@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: datos
@@ -47,3 +48,10 @@ jobs:
             fi
             [ $i -lt 6 ] && sleep $(( 600 - ( $(date +%s) - inicio ) > 30 ? 600 - ( $(date +%s) - inicio ) : 30 )) || true
           done
+      - name: Encadenar la próxima hora (GitHub no siempre respeta el horario)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$(date -u +%H)
+          if [ "$h" -ge 15 ] || [ "$h" -le 4 ]; then gh workflow run vivo.yml -R ${{ github.repository }} --ref main && echo "Encadenada"; fi
