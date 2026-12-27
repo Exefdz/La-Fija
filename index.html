@@ -25,6 +25,22 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 a{color:inherit}
 .hidden{display:none!important}
+.smstk{margin-top:10px;padding:10px 12px;background:var(--panel2);border-radius:12px;font-size:12px;color:var(--tx2)}
+.smalerta{background:var(--at);color:#92400e;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;margin:0 0 12px}
+.smpl{display:flex;align-items:center;gap:8px}.smpl img{width:44px;height:32px;object-fit:cover;object-position:top;border-radius:8px;background:var(--panel2);flex:none}
+.smadd{border:0;background:var(--grad);color:#03403a;font-weight:800;border-radius:8px;padding:3px 8px;cursor:pointer;font-size:12px;margin-left:4px}
+.smdel{border:0;background:var(--rt);color:var(--red);border-radius:8px;padding:3px 8px;cursor:pointer}
+.smrks{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.smrk{display:flex;gap:10px;align-items:center;border:1px solid var(--line2);border-radius:16px;padding:10px;background:var(--panel)}
+.smrk.regalo{border:2px solid #2ff0d0;background:linear-gradient(135deg,#f0fffc,#fff)}
+.smrk img{width:78px;height:57px;object-fit:cover;object-position:top;border-radius:12px;background:var(--panel2);flex:none}
+.smrkt{flex:1;min-width:0}.smrkt small{display:block;color:var(--mut);font-size:11px}.smrkl{font-weight:800;font-size:14px;margin:2px 0}
+.smrkn{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--mut)}.smrkn b{color:var(--tx)}
+.smrkv{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.smtk{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}.smtk>div{background:var(--panel2);border-radius:12px;padding:10px 12px}
+.smtk small{display:block;color:var(--mut);font-size:11px}.smtk b{font-size:20px}
+.smlimpiar{margin-top:10px;border:1px solid var(--line2);background:var(--panel);border-radius:10px;padding:6px 12px;cursor:pointer;font-size:12px}
+@media (max-width:700px){.smtk{grid-template-columns:repeat(2,1fr)}.smrks{grid-template-columns:1fr}}
 .smdays{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 6px}
 .smdays button,.smgames button{border:1px solid var(--line2);background:var(--panel);border-radius:14px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:13px;color:var(--tx2)}
 .smdays button.on,.smgames button.on{background:var(--grad);border-color:transparent;color:#03403a}
@@ -529,6 +545,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
       <div class="smdays" id="smDays"></div>
       <div class="smgames" id="smGames"></div>
     </div>
+    <div class="card pad" id="smRank" style="margin-top:20px"></div>
+    <div class="card pad" id="smTicket" style="margin-top:20px"></div>
     <div class="card pad" id="smGame" style="margin-top:20px"></div>
     <div class="card pad" id="smPlayers" style="margin-top:20px"></div>
   </section>
@@ -612,7 +630,7 @@ if(window.opener && /[?&]stake=1/.test(location.search)){
     const m = e.data; if(!m || m.tipo!=='stake' || !m.data || !Array.isArray(m.data.props)) return;
     try{ localStorage.setItem('lafijaStake', JSON.stringify(m.data)); }catch(err){}
     try{ e.source.postMessage('ok-stake', e.origin); }catch(err){}
-    setTimeout(()=>location.replace(location.pathname+'#comparador'), 300);
+    setTimeout(()=>location.replace(location.pathname+'#simulador'), 300);
   });
 }
 const $ = s => document.querySelector(s);
@@ -1698,34 +1716,114 @@ const S=window.SIM, D=window.NBA;
 const $=q=>document.querySelector(q);
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const MK={pts:'Puntos',reb:'Rebotes',ast:'Asistencias',pra:'PRA',pr:'Puntos + Rebotes',pa:'Puntos + Asistencias',ra:'Asistencias + Rebotes'};
-const ST={dia:null,id:null,mk:'pts',q:'',lineas:{}};
+const MKC={pts:'pts',reb:'reb',ast:'ast',pra:'PRA',pr:'P+R',pa:'P+A',ra:'A+R'};
+const NEGRA=['jaylen brown','wendell carter jr','fred vanvleet','christian braun'];
+const ST={dia:null,id:null,mk:'pts',q:'',lineas:{},ticket:[],rk:'bajas'};
 try{Object.assign(ST,JSON.parse(localStorage.getItem('lafijaSim')||'{}'));}catch(e){}
-const guardar=()=>{try{localStorage.setItem('lafijaSim',JSON.stringify({mk:ST.mk,lineas:ST.lineas}));}catch(e){}};
-/* resultados reales a partir de los registros de La Fija */
-let REAL=null;
-function real(){
-  if(REAL) return REAL; REAL={};
-  if(!D) return REAL;
-  const C={}; D.cols.forEach((c,i)=>C[c]=i);
-  D.logs.forEach(r=>{ if(!r) return; const k=r[C.date]+'|'+r[C.pid];
-    REAL[k]={min:r[C.min],pts:r[C.pts],reb:r[C.reb],ast:r[C.ast]}; });
-  return REAL;
-}
-const pOver=(c,line)=>{ const k=Math.floor(line)+1; return k<c.length? c[k]/1000 : 0; };
+if(!Array.isArray(ST.ticket)) ST.ticket=[];
+const guardar=()=>{try{localStorage.setItem('lafijaSim',JSON.stringify({mk:ST.mk,lineas:ST.lineas,ticket:ST.ticket,rk:ST.rk}));}catch(e){}};
+const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+(jr|sr|ii|iii|iv)$/,'').trim();
+const foto=pid=>`https://cdn.nba.com/headshots/nba/latest/260x190/${pid}.png`;
 const pct=x=>(x*100).toFixed(x>0.995||x<0.005?1:0)+'%';
 const justa=p=>p>0.01?(1/p).toFixed(2):'-';
-function dias(){ const s=[...new Set((S.juegos||[]).map(g=>g.fecha))].sort(); return s; }
-function hoyAR(){ const d=new Date(Date.now()-9*3600e3); return d.toISOString().slice(0,10); }
+const valorTxt=(p,c)=>{ if(!c||c<=1) return ''; const ev=p*c-1; return `<span class="smval ${ev>0?'si':'no'}">${ev>0?'+':''}${(ev*100).toFixed(0)}%</span>`; };
+const vMk=(x,mk)=>['pr','pa','ra','pra'].includes(mk)?(mk.includes('p')?x.pts:0)+(mk.includes('r')?x.reb:0)+(mk.includes('a')?x.ast:0):x[mk];
+/* chance (ya corregida con el backtest) de pasar la línea */
+const pOver=(c,line)=>{ const k=Math.floor(line)+1; return k<c.length? c[k]/1000 : 0; };
+
+/* ---------- resultados reales y últimos 10 desde La Fija ---------- */
+let REAL=null, PLG=null;
+function real(){
+  if(REAL) return REAL; REAL={}; if(!D) return REAL;
+  const C={}; D.cols.forEach((c,i)=>C[c]=i);
+  D.logs.forEach(r=>{ if(!r) return; REAL[r[C.date]+'|'+r[C.pid]]={min:r[C.min],pts:r[C.pts],reb:r[C.reb],ast:r[C.ast]}; });
+  return REAL;
+}
+function ult10(pid,mk,line,fecha){
+  if(!D) return null;
+  if(!PLG){ PLG={}; const C={}; D.cols.forEach((c,i)=>C[c]=i);
+    D.logs.forEach(r=>{ if(!r||r[C.type]!=='REG'||r[C.season]!==D.temporada) return; (PLG[r[C.pid]]||(PLG[r[C.pid]]=[])).push({d:r[C.date],pts:r[C.pts],reb:r[C.reb],ast:r[C.ast]}); });
+    Object.values(PLG).forEach(a=>a.sort((x,y)=>y.d.localeCompare(x.d))); }
+  const gs=(PLG[pid]||[]).filter(x=>x.d<fecha).slice(0,10); if(!gs.length) return null;
+  return {o:gs.filter(x=>vMk(x,mk)>line).length,n:gs.length};
+}
+const hrHtml=h=>h?`<span class="smhr" style="color:${h.o/h.n>=0.7?'var(--green)':h.o/h.n<=0.3?'var(--red)':'var(--tx)'}">${h.o}/${h.n}</span>`:'<span class="mut">-</span>';
+
+/* ---------- cuotas de Stake (las trae el botón Stake → La Fija) ---------- */
+let SKX=null;
+function stake(){
+  if(SKX) return SKX; SKX={ok:false,gen:'',por:{}};
+  let sk=null; try{ sk=JSON.parse(localStorage.getItem('lafijaStake')||'null'); }catch(e){}
+  if(!sk||!Array.isArray(sk.props)) return SKX;
+  const edad=(Date.now()-new Date(sk.generado).getTime())/3600e3; if(!(edad<18)) return SKX;
+  const mapa=n=>{ n=String(n).toLowerCase(); if(/quarter|half|first|1st|attempt|scorer|foul|free|field|goal|double|triple|three|3pt|steal|block|turnover/.test(n)) return null;
+    const p=/point/.test(n), r=/rebound/.test(n), a=/assist/.test(n);
+    if(p&&r&&a) return 'pra'; if(p&&r) return 'pr'; if(p&&a) return 'pa'; if(r&&a) return 'ra'; if(p) return 'pts'; if(r) return 'reb'; if(a) return 'ast'; return null; };
+  sk.props.forEach(r=>{ const mk=mapa(r[2]); if(!mk) return; const ln=+r[3], o=+r[4]||null, u=+r[5]||null; if(!isFinite(ln)||(!o&&!u)) return;
+    const k=norm(r[0])+'|'+mk; (SKX.por[k]||(SKX.por[k]=[])).push({l:ln,o,u,b:r[6]?1:0}); });
+  Object.values(SKX.por).forEach(a=>a.sort((x,y)=>x.l-y.l));
+  SKX.ok=Object.keys(SKX.por).length>0; SKX.gen=sk.generado; return SKX;
+}
+const lineasStake=(j,mk)=>stake().por[norm(j.n)+'|'+mk]||[];
+function principal(ls){ if(!ls.length) return null; let b=ls.find(x=>x.b); if(b) return b;
+  return ls.slice().sort((x,y)=>Math.abs((x.o||9)-(x.u||9))-Math.abs((y.o||9)-(y.u||9)))[0]; }
+
+/* ---------- armador de tickets: muestras conjuntas de cada partido ---------- */
+const MUE={};
+function muestra(g,pid){
+  if(!g.mues||!g.mues.j[pid]) return null;
+  const k=g.id+'|'+pid; if(MUE[k]) return MUE[k];
+  const b=atob(g.mues.j[pid]), n=g.mues.n, a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
+  return MUE[k]={pts:a.subarray(0,n),reb:a.subarray(n,2*n),ast:a.subarray(2*n,3*n),n};
+}
+function chanceTicket(legs){
+  const porJ={}; legs.forEach(l=>(porJ[l.g]||(porJ[l.g]=[])).push(l));
+  let total=1, ok=true;
+  const det=[];
+  Object.entries(porJ).forEach(([gid,ls])=>{
+    const g=(S.juegos||[]).find(x=>x.id===gid); if(!g){ ok=false; return; }
+    const ms=ls.map(l=>muestra(g,l.pid)); let raw=null, n=0, corr=1;
+    if(ms.every(Boolean)){
+      n=ms[0].n; let c=0, marg=ls.map(()=>0);
+      for(let i=0;i<n;i++){ let todas=true;
+        ls.forEach((l,k)=>{ const m=ms[k]; const v=vMk({pts:m.pts[i],reb:m.reb[i],ast:m.ast[i]},l.mk); const pasa=l.s==='o'?v>l.l:v<l.l; if(pasa) marg[k]++; else todas=false; });
+        if(todas) c++; }
+      raw=c/n;
+      // corrección: cada pata con su chance corregida del backtest
+      ls.forEach((l,k)=>{ const pc=chanceLeg(l); const pr=marg[k]/n; if(pr>0) corr*=pc/pr; });
+    }
+    let p;
+    if(raw==null){ p=ls.reduce((a,l)=>a*chanceLeg(l),1); }
+    else p=Math.min(1,Math.max(0,raw*corr));
+    det.push({g:gid,p,n:ls.length}); total*=p;
+  });
+  return {p:ok?total:null,det};
+}
+function jugDe(l){ const g=(S.juegos||[]).find(x=>x.id===l.g); return g?[g,g.jug.find(j=>String(j.id)===String(l.pid))]:[null,null]; }
+function chanceLeg(l){ const [g,j]=jugDe(l); if(!j) return 0; const po=pOver(j.c[l.mk],l.l); return l.s==='o'?po:1-po; }
+function agregar(l){ if(ST.ticket.some(x=>x.g===l.g&&x.pid==l.pid&&x.mk===l.mk&&x.l===l.l&&x.s===l.s)) return; ST.ticket.push(l); guardar(); }
+
+/* ---------- vista ---------- */
+function dias(){ return [...new Set((S.juegos||[]).map(g=>g.fecha))].sort(); }
+function hoyAR(){ return new Date(Date.now()-9*3600e3).toISOString().slice(0,10); }
 window.renderSim=function(){
-  if(!S||!S.juegos||!S.juegos.length){ $('#smGame').innerHTML='<div class="mut">Todavía no hay simulaciones. Se generan con cada actualización de datos.</div>'; $('#smPlayers').innerHTML=''; return; }
+  SKX=null;
+  if(!S||!S.juegos||!S.juegos.length){ $('#smGame').innerHTML='<div class="mut">Todavía no hay simulaciones. Se generan con cada actualización de datos.</div>'; ['#smPlayers','#smRank','#smTicket'].forEach(x=>$(x).innerHTML=''); return; }
   const ds=dias(); if(!ST.dia||!ds.includes(ST.dia)) ST.dia=ds.includes(hoyAR())?hoyAR():ds[ds.length-1];
-  $('#smInfo').textContent='Cada partido, jugado '+(S.n||0).toLocaleString('es-AR')+' veces con sus bajas, sus minutos y su ritmo, y mezclado con la línea de DraftKings cuando está. Actualizado '+(S.generado||'').slice(8,10)+'/'+(S.generado||'').slice(5,7)+' '+(S.generado||'').slice(11);
+  const g0=S.generado||'', cal=S.calibracion||{};
+  const sk=stake();
+  $('#smInfo').innerHTML=`Cada partido, jugado ${(S.n||0).toLocaleString('es-AR')} veces con sus bajas, sus minutos y su ritmo, y mezclado con la línea de DraftKings cuando está. Actualizado ${g0.slice(8,10)}/${g0.slice(5,7)} ${g0.slice(11)}.`+
+    (cal.casos?`<br>Probado con ${cal.partidos} partidos ya jugados (${cal.casos.toLocaleString('es-AR')} líneas): cuando dice 70%, sale cerca de 7 de cada 10 veces. Acierta más que los últimos 10.`:'')+
+    `<div class="smstk">${sk.ok?`✅ Cuotas de Stake cargadas (${new Date(sk.gen).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}). Para actualizarlas, tocá el botón en Stake de nuevo.`:`Para ver el valor contra Stake: abrí Stake y tocá el favorito <b>Stake → La Fija</b> ${botonStake()}. Trae todas las líneas de los partidos de hoy.`}</div>`;
   $('#smDays').innerHTML=ds.slice(-5).map(d=>`<button data-d="${d}" class="${d===ST.dia?'on':''}">${d.slice(8,10)}/${d.slice(5,7)}</button>`).join('');
   const js=S.juegos.filter(g=>g.fecha===ST.dia);
   if(!js.find(g=>g.id===ST.id)) ST.id=(js[0]||{}).id;
-  $('#smGames').innerHTML=js.map(g=>`<button data-id="${esc(g.id)}" class="${g.id===ST.id?'on':''}">${g.away} @ ${g.home}<small>${g.hora} · ${g.home} gana ${Math.round(g.gh)}%</small></button>`).join('');
+  $('#smGames').innerHTML=js.map(g=>`<button data-id="${esc(g.id)}" class="${g.id===ST.id?'on':''}">${g.away} @ ${g.home}<small>${g.hora} · ${g.home} gana ${Math.round(g.gh)}% · paliza ${Math.round(g.res.paliza_h+g.res.paliza_a)}%</small></button>`).join('');
+  pintarRanking(js);
   pintarJuego(js.find(g=>g.id===ST.id));
+  pintarTicket();
 };
+function botonStake(){ const a=document.querySelector('.stkbtn'); return a?`(si no lo tenés, arrastrá este a la barra de favoritos: <a class="stkbtn" href="${a.getAttribute('href')}" onclick="return false">Stake → La Fija</a>)`:''; }
 function pintarJuego(g){
   if(!g){ $('#smGame').innerHTML=''; $('#smPlayers').innerHTML=''; return; }
   const r=g.res, H=g.home, A=g.away;
@@ -1733,62 +1831,52 @@ function pintarJuego(g){
   const seg=[['paliza_a','#f6c453','Paliza de '+A],['a7_15','#94a3b8',A+' por 7 a 15'],['cerrado','#cbd5e1','Cerrado (6 o menos)'],['h7_15','#7dd3c8',H+' por 7 a 15'],['paliza_h','#2ff0d0','Paliza de '+H]];
   const bar=seg.map(([k,c])=>r[k]>0.5?`<div style="width:${r[k]}%;background:${c}">${r[k]>=6?Math.round(r[k])+'%':''}</div>`:'').join('');
   const leg=seg.map(([k,c,t])=>`<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')+`<span><i style="background:#fb923c"></i>Prórroga ${r.prorroga}%</span>`;
-  // histograma: margen visitante a la izquierda, local a la derecha
   const h=g.hist, mx=Math.max(...h)||1, W=800, Hh=130, bw=W/h.length;
   let bars=''; h.forEach((v,i)=>{ const m=i-40, y=Hh-(v/mx)*(Hh-10); const col=m===0?'#fb923c':(m>0?(m>=16?'#2ff0d0':'#7dd3c8'):(m<=-16?'#f6c453':'#94a3b8'));
     bars+=`<rect x="${(i*bw).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(Hh-y).toFixed(1)}" fill="${col}" rx="1"><title>${m===0?'Empate':(m>0?H+' por '+m:A+' por '+(-m))}: ${(v/10).toFixed(1)}%</title></rect>`; });
   const ticks=[-30,-20,-10,0,10,20,30].map(m=>`<text x="${((m+40)*bw+bw/2).toFixed(1)}" y="${Hh+14}" font-size="11" text-anchor="middle" fill="#64748b">${m===0?'0':(m>0?H+' +'+m:A+' +'+(-m))}</text>`).join('');
   const aus=t=>(g.aus[t]||[]).length?`<b>${t} no tiene a:</b> ${esc(g.aus[t].join(', '))}`:`<b>${t}</b>: sin bajas importantes`;
   const dud=t=>(g.duda[t]||[]).length?` · en duda: ${esc(g.duda[t].join(', '))}`:'';
+  const pal=r.paliza_h+r.paliza_a;
   $('#smGame').innerHTML=`<div class="smsc"><div><div class="tm">${A} · visitante</div><div class="num">${Math.round(g.ma)}</div><div class="mut" style="font-size:12px">gana el ${Math.round(100-g.gh)}%</div></div>
     <div class="mid">marcador medio<br><b>${fav} −${sp.toFixed(1)}</b> · total ${g.total.toFixed(1)}<br>${g.mercado?'DraftKings: '+esc(g.mercado.txt)+' · total '+g.mercado.total+'<br>':''}${g.hora} hs</div>
     <div class="r"><div class="tm">${H} · local</div><div class="num">${Math.round(g.mh)}</div><div class="mut" style="font-size:12px">gana el ${Math.round(g.gh)}%</div></div></div>
+    ${pal>=38?`<div class="smalerta">⚠️ Partido con mucho riesgo de paliza (${Math.round(pal)}%). Cuidado con los más de los titulares: si se define temprano, juegan menos.</div>`:''}
     <div class="smbar">${bar}</div><div class="smleg">${leg}</div>
     <div style="font-size:13px;font-weight:700;margin-bottom:4px">Por cuánto termina</div>
     <svg viewBox="0 0 ${W} ${Hh+20}" style="width:100%;height:auto">${bars}${ticks}</svg>
     <div class="smaus">${aus(A)}${dud(A)}<br>${aus(H)}${dud(H)}</div>`;
   pintarJugadores(g);
 }
-/* últimos 10 de la temporada, para comparar con la simulación */
-let PLG=null;
-function ult10(pid,mk,line,fecha){
-  if(!D) return null;
-  if(!PLG){ PLG={}; const C={}; D.cols.forEach((c,i)=>C[c]=i);
-    D.logs.forEach(r=>{ if(!r||r[C.type]!=='REG'||r[C.season]!==D.temporada) return; (PLG[r[C.pid]]||(PLG[r[C.pid]]=[])).push({d:r[C.date],pts:r[C.pts],reb:r[C.reb],ast:r[C.ast]}); });
-    Object.values(PLG).forEach(a=>a.sort((x,y)=>y.d.localeCompare(x.d))); }
-  const gs=(PLG[pid]||[]).filter(x=>x.d<fecha).slice(0,10); if(!gs.length) return null;
-  const v=x=>['pr','pa','ra','pra'].includes(mk)?(mk.includes('p')?x.pts:0)+(mk.includes('r')?x.reb:0)+(mk.includes('a')?x.ast:0):x[mk];
-  return {o:gs.filter(x=>v(x)>line).length,n:gs.length};
-}
-function valor(p,c){ if(!c||c<=1) return ''; const ev=p*c-1; return `<span class="smval ${ev>0?'si':'no'}">${ev>0?'+':''}${(ev*100).toFixed(0)}%</span>`; }
 function pintarJugadores(g){
   const R=real(), q=ST.q.toLowerCase(), mk=ST.mk;
   const jug=g.jug.filter(j=>!q||j.n.toLowerCase().includes(q));
   const filas=jug.map(j=>{
     const key=g.id+'|'+j.id+'|'+mk;
-    const med=j.m[mk]; let line=ST.lineas[key]; if(line==null) line=Math.floor(med)+0.5;
-    const co=ST.lineas[key+'|o']||'', cu=ST.lineas[key+'|u']||'';
+    const med=j.m[mk]; const sl=lineasStake(j,mk), pr=principal(sl);
+    let line=ST.lineas[key]; if(line==null) line=pr?pr.l:Math.floor(med)+0.5;
+    const enStake=sl.find(x=>x.l===line);
+    const co=ST.lineas[key+'|o']||(enStake&&enStake.o)||'', cu=ST.lineas[key+'|u']||(enStake&&enStake.u)||'';
     const po=pOver(j.c[mk],line), pu=1-po;
     const h=ult10(j.id,mk,line,g.fecha);
-    const hr=h?`<span class="smhr" style="color:${h.o/h.n>=0.7?'var(--green)':h.o/h.n<=0.3?'var(--red)':'var(--tx)'}">${h.o}/${h.n}</span>`:'<span class="mut">-</span>';
     const rr=R[g.fecha+'|'+j.id]; let res='<td class="mut">-</td>';
-    if(rr){ const vv=['pr','pa','ra','pra'].includes(mk)?(mk.includes('p')?rr.pts:0)+(mk.includes('r')?rr.reb:0)+(mk.includes('a')?rr.ast:0):rr[mk];
-      res=`<td><b>${vv}</b> <span class="${vv>line?'smok':'smno'}">${vv>line?'más':'menos'}</span><br><small class="mut">${rr.min} min</small></td>`; }
-    const col=po>=0.7?'var(--green)':po<=0.3?'var(--red)':'var(--tx)';
-    const colu=pu>=0.7?'var(--green)':pu<=0.3?'var(--red)':'var(--tx)';
-    return `<tr><td><b>${esc(j.n)}</b>${j.duda?' <span title="En duda" style="color:var(--amber)">●</span>':''}<br><small class="mut">${j.t} · ${j.tit?'titular':'suplente'}</small></td>
+    if(rr){ const vv=vMk(rr,mk); res=`<td><b>${vv}</b> <span class="${vv>line?'smok':'smno'}">${vv>line?'más':'menos'}</span><br><small class="mut">${rr.min} min</small></td>`; }
+    const col=po>=0.7?'var(--green)':po<=0.3?'var(--red)':'var(--tx)', colu=pu>=0.7?'var(--green)':pu<=0.3?'var(--red)':'var(--tx)';
+    const opts=sl.length?`<datalist id="dl${j.id}${mk}">${sl.map(x=>`<option value="${x.l}">`).join('')}</datalist>`:'';
+    const add=(s,c)=>`<button class="smadd" title="Agregar al ticket" data-add='${esc(JSON.stringify({g:g.id,pid:j.id,mk,l:line,s,c:+c||null}))}'>+</button>`;
+    return `<tr><td><div class="smpl"><img src="${foto(j.id)}" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(j.n)}</b>${j.duda?' <span title="En duda" style="color:var(--amber)">●</span>':''}<br><small class="mut">${j.t} · ${j.tit?'titular':'suplente'}${sl.length?' · <span style="color:var(--accent)">Stake</span>':''}</small></div></div></td>
       <td>${j.min.toFixed(1)}</td><td>${med.toFixed(1)}</td>
-      <td><input type="number" step="0.5" min="0" value="${line}" data-k="${esc(key)}" style="width:64px;border:1px solid var(--line2);border-radius:8px;padding:4px 6px"></td>
-      <td>${hr}</td>
+      <td><input type="number" step="0.5" min="0" value="${line}" data-k="${esc(key)}" list="dl${j.id}${mk}" style="width:64px;border:1px solid var(--line2);border-radius:8px;padding:4px 6px">${opts}</td>
+      <td>${hrHtml(h)}</td>
       <td class="gm first smpct" style="color:${col}">${pct(po)}</td><td class="gm mut">${justa(po)}</td>
-      <td class="gm"><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${co}" data-k="${esc(key)}|o"></td><td class="gm">${valor(po,+co)}</td>
+      <td class="gm"><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${co}" data-k="${esc(key)}|o"></td><td class="gm">${valorTxt(po,+co)} ${add('o',co)}</td>
       <td class="gu first smpct" style="color:${colu}">${pct(pu)}</td><td class="gu mut">${justa(pu)}</td>
-      <td class="gu"><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${cu}" data-k="${esc(key)}|u"></td><td class="gu">${valor(pu,+cu)}</td>
+      <td class="gu"><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${cu}" data-k="${esc(key)}|u"></td><td class="gu">${valorTxt(pu,+cu)} ${add('u',cu)}</td>
       ${res}</tr>`;
   }).join('');
   const opts=Object.entries(MK).map(([k,t])=>`<option value="${k}" ${k===mk?'selected':''}>${t}</option>`).join('');
   $('#smPlayers').innerHTML=`<h3 style="margin:0 0 2px">Jugadores</h3>
-    <div class="smleyenda"><b>Cómo se usa:</b> poné la línea de Stake. <b>Chance</b> es en cuántas de las simulaciones la pasa (o se queda abajo). <b>Cuota justa</b> es lo que debería pagar sin margen. Si cargás la <b>cuota de Stake</b>, en <b>Valor</b> te dice cuánto ganás o perdés por cada $100 a la larga: verde es que Stake paga más de lo que vale. <b>Últ. 10</b> son las veces que la pasó en sus últimos 10 partidos.</div>
+    <div class="smleyenda"><b>Cómo se usa:</b> poné la línea de Stake (si cargaste las cuotas con el botón, ya viene puesta). <b>Chance</b> es en cuántas de las simulaciones la pasa (o se queda abajo). <b>Cuota justa</b> es lo que debería pagar sin margen. Con la <b>cuota de Stake</b>, en <b>Valor</b> te dice cuánto ganás o perdés por cada $100 a la larga: verde es que Stake paga más de lo que vale. <b>+</b> la agrega al ticket.</div>
     <div class="smctl"><label>Mercado<select id="smMk">${opts}</select></label><label>Buscar jugador<input id="smQ" value="${esc(ST.q)}" placeholder="Nombre" autocomplete="off"></label></div>
     <div class="tscroll"><table class="tbl smtbl"><thead>
       <tr><th colspan="5"></th><th colspan="4" class="gm">▲ Más de la línea</th><th colspan="4" class="gu">▼ Menos de la línea</th><th></th></tr>
@@ -1797,13 +1885,72 @@ function pintarJugadores(g){
       <th class="gu first">Chance</th><th class="gu">Cuota justa</th><th class="gu">Cuota Stake</th><th class="gu">Valor</th><th>Real</th></tr></thead>
       <tbody>${filas||'<tr><td colspan="14" class="mut">Sin jugadores</td></tr>'}</tbody></table></div>`;
 }
+/* ---------- ranking de valor del día ---------- */
+function pintarRanking(js){
+  const sk=stake(), el=$('#smRank');
+  if(!sk.ok){ el.innerHTML=`<h3 style="margin:0 0 4px">🏆 Ranking de valor del día</h3><div class="mut" style="font-size:13px">Para armar el ranking hacen falta las cuotas de Stake. Abrí Stake, tocá el favorito <b>Stake → La Fija</b> y volvé acá: el ranking se arma solo con todos los partidos.</div>`; return; }
+  const ahora=Date.now(), items=[];
+  js.forEach(g=>{ if(new Date(g.utc).getTime()<ahora-5*60e3) return;   // solo partidos que no empezaron
+    g.jug.forEach(j=>{ if(NEGRA.includes(norm(j.n))) return;
+      Object.keys(MK).forEach(mk=>{ lineasStake(j,mk).forEach(x=>{
+        const po=pOver(j.c[mk],x.l);
+        [['o',po,x.o],['u',1-po,x.u]].forEach(([s,p,c])=>{ if(!c||c<1.2||c>3.5) return; const ev=p*c-1;
+          if(ev>0.02) items.push({g,j,mk,l:x.l,s,p,c,ev}); }); }); }); }); });
+  // la mejor línea de cada jugador y mercado
+  const mejor={}; items.forEach(it=>{ const k=it.g.id+it.j.id+it.mk+it.s; if(!mejor[k]||it.ev>mejor[k].ev) mejor[k]=it; });
+  let lista=Object.values(mejor);
+  if(ST.rk==='bajas') lista=lista.filter(x=>x.c<=1.65);
+  if(ST.rk==='seguras') lista=lista.filter(x=>x.p>=0.7);
+  lista.sort((a,b)=>b.ev-a.ev); lista=lista.slice(0,30);
+  const tarjetas=lista.map(it=>{ const h=ult10(it.j.id,it.mk,it.l,it.g.fecha); const regalo=it.ev>=0.1&&it.p>=0.65;
+    const opp=it.j.t===it.g.home?it.g.away:it.g.home;
+    return `<div class="smrk ${regalo?'regalo':''}"><img src="${foto(it.j.id)}" loading="lazy" onerror="this.style.visibility='hidden'">
+      <div class="smrkt"><b>${regalo?'🎁 ':''}${esc(it.j.n)}</b><small>${it.j.t} vs ${opp} · ${it.g.hora}</small>
+      <div class="smrkl">${it.s==='o'?'Más':'Menos'} de ${it.l} ${MKC[it.mk]}</div>
+      <div class="smrkn"><span>Stake <b>${it.c.toFixed(2)}</b></span><span>Chance <b>${pct(it.p)}</b></span><span>Justa <b>${justa(it.p)}</b></span><span>Últ. 10 ${hrHtml(h)}</span></div></div>
+      <div class="smrkv"><span class="smval si">+${(it.ev*100).toFixed(0)}%</span><button class="smadd" data-add='${esc(JSON.stringify({g:it.g.id,pid:it.j.id,mk:it.mk,l:it.l,s:it.s,c:it.c}))}'>+ ticket</button></div></div>`; }).join('');
+  el.innerHTML=`<h3 style="margin:0 0 2px">🏆 Ranking de valor del día</h3>
+    <div class="smleyenda">Las líneas de Stake donde el simulador ve más chance de la que paga la cuota, en los partidos que todavía no empezaron. 🎁 = regalo: valor de 10% o más con chance de 65% o más. Excluye la lista negra.</div>
+    <div class="seg" id="smRk" style="margin-bottom:12px"><button data-v="todo" class="${ST.rk==='todo'?'on':''}">Todas</button><button data-v="bajas" class="${ST.rk==='bajas'?'on':''}">Cuota baja (hasta 1,65)</button><button data-v="seguras" class="${ST.rk==='seguras'?'on':''}">Chance 70% o más</button></div>
+    <div class="smrks">${tarjetas||'<div class="mut">No hay líneas con valor en los partidos que faltan.</div>'}</div>`;
+}
+/* ---------- ticket ---------- */
+function pintarTicket(){
+  const el=$('#smTicket'); const t=ST.ticket.filter(l=>jugDe(l)[1]);
+  if(!t.length){ el.innerHTML=`<h3 style="margin:0 0 4px">🎟️ Armador de tickets</h3><div class="mut" style="font-size:13px">Tocá <b>+</b> en el ranking o en la tabla de jugadores para sumar patas. Te calcula la chance del ticket entero, teniendo en cuenta que las patas del mismo partido se mueven juntas (si hay paliza, se caen juntas).</div>`; return; }
+  const ct=chanceTicket(t); const cuota=t.every(l=>l.c)?t.reduce((a,l)=>a*l.c,1):null;
+  const indep=t.reduce((a,l)=>a*chanceLeg(l),1);
+  const filas=t.map((l,i)=>{ const [g,j]=jugDe(l); const p=chanceLeg(l);
+    return `<tr><td><div class="smpl"><img src="${foto(j.id)}" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(j.n)}</b><br><small class="mut">${g.away} @ ${g.home} · ${g.hora}</small></div></div></td>
+      <td>${l.s==='o'?'Más':'Menos'} de ${l.l} ${MKC[l.mk]}</td><td class="smpct">${pct(p)}</td>
+      <td><input class="smo" type="number" step="0.01" min="1" placeholder="cuota" value="${l.c||''}" data-tk="${i}"></td>
+      <td><button class="smdel" data-del="${i}" title="Sacar">✕</button></td></tr>`; }).join('');
+  const p=ct.p; const ev=cuota&&p?p*cuota-1:null;
+  const dep=ct.det.filter(d=>d.n>1);
+  el.innerHTML=`<h3 style="margin:0 0 6px">🎟️ Armador de tickets</h3>
+    <div class="tscroll"><table class="tbl smtbl"><thead><tr><th>Jugador</th><th>Pata</th><th>Chance</th><th>Cuota Stake</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="smtk">
+      <div><small>Chance del ticket</small><b>${p!=null?pct(p):'-'}</b></div>
+      <div><small>Cuota justa</small><b>${p?justa(p):'-'}</b></div>
+      <div><small>Cuota Stake</small><b>${cuota?cuota.toFixed(2):'-'}</b></div>
+      <div><small>Valor</small><b>${ev!=null?valorTxt(p,cuota):'cargá las cuotas'}</b></div>
+    </div>
+    ${dep.length?`<div class="mut" style="font-size:12px;margin-top:8px">Si las patas fueran independientes daría ${pct(indep)}. La diferencia es porque ${dep.length===1?'hay patas del mismo partido que dependen entre sí':'hay patas de un mismo partido que dependen entre sí'}. Stake arma la cuota del mismo partido con su propio cálculo: si paga más que la cuota justa, conviene.</div>`:''}
+    <button class="smlimpiar" id="smClr">Vaciar ticket</button>`;
+}
+/* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
   const d=e.target.closest('#smDays button'); if(d){ ST.dia=d.dataset.d; ST.id=null; window.renderSim(); return; }
-  const b=e.target.closest('#smGames button'); if(b){ ST.id=b.dataset.id; window.renderSim(); }
+  const b=e.target.closest('#smGames button'); if(b){ ST.id=b.dataset.id; window.renderSim(); return; }
+  const r=e.target.closest('#smRk button'); if(r){ ST.rk=r.dataset.v; guardar(); window.renderSim(); return; }
+  const a=e.target.closest('.smadd'); if(a){ try{ agregar(JSON.parse(a.dataset.add)); }catch(err){} pintarTicket(); a.textContent='✓'; return; }
+  const x=e.target.closest('.smdel'); if(x){ ST.ticket.splice(+x.dataset.del,1); guardar(); pintarTicket(); return; }
+  if(e.target.id==='smClr'){ ST.ticket=[]; guardar(); pintarTicket(); }
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='smMk'){ ST.mk=e.target.value; guardar(); window.renderSim(); }
-  else if(e.target.matches('#smPlayers input[data-k]')){ const v=e.target.value; if(v==='') delete ST.lineas[e.target.dataset.k]; else ST.lineas[e.target.dataset.k]=+v; guardar(); window.renderSim(); }
+  else if(e.target.matches('#smPlayers input[data-k]')){ const v=e.target.value; if(v==='') delete ST.lineas[e.target.dataset.k]; else ST.lineas[e.target.dataset.k]=+v; guardar(); const g=(S.juegos||[]).find(x=>x.id===ST.id); if(g) pintarJugadores(g); }
+  else if(e.target.matches('#smTicket input[data-tk]')){ const i=+e.target.dataset.tk; ST.ticket[i].c=+e.target.value||null; guardar(); pintarTicket(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id==='smQ'){ ST.q=e.target.value; const g=(S.juegos||[]).find(x=>x.id===ST.id); if(g){ pintarJugadores(g); const i=$('#smQ'); i.focus(); i.setSelectionRange(i.value.length,i.value.length);} } });
 if(location.hash==='#simulador'){ setTimeout(()=>{const b=document.querySelector('.tabs button[data-v="simulador"]'); if(b) b.click();},60); }

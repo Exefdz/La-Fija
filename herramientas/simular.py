@@ -6,40 +6,68 @@ Juega cada partido del día N veces (por defecto 12.000) con:
   - ritmo, ofensiva y defensa de cada equipo (ponderado a lo reciente),
   - las bajas del día (los puntos del que no juega se reparten, no se pierden todos),
   - minutos de cada jugador que bajan si el partido termina en paliza,
-  - estadísticas de cada jugador atadas al marcador simulado.
+  - estadísticas de cada jugador atadas al marcador simulado,
+  - mezclado con el spread y el total de DraftKings (API pública de ESPN) cuando están.
 
-Genera data/sim.js con:
+Genera data/sim.js con, para cada partido:
   marcador medio, quién gana, cómo termina (paliza, por 7 a 15, cerrado, prórroga),
-  el reparto del margen, y para cada jugador la chance de pasar cada número
-  en puntos, rebotes, asistencias y combinados.
+  el reparto del margen, para cada jugador la chance de pasar cada número,
+  y una muestra de simulaciones para el armador de tickets.
 
 Uso: python herramientas/simular.py [YYYY-MM-DD]
+Los parámetros de dispersión salen de herramientas/calibrar_sim.py (backtest).
 """
-import json, os, sys, math, datetime as dt
+import json, os, sys, base64, datetime as dt
 import numpy as np
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N = int(os.environ.get('SIM_N', '12000'))
+MUESTRAS = int(os.environ.get('SIM_MUESTRAS', '1000'))   # simulaciones guardadas para el armador
 SEMILLA = 7
 DIAS_GUARDADOS = 7
 AR = dt.timezone(dt.timedelta(hours=-3))
 STATS = ['pts', 'reb', 'ast']
 COMBOS = {'pra': ('pts', 'reb', 'ast'), 'pr': ('pts', 'reb'), 'pa': ('pts', 'ast'), 'ra': ('reb', 'ast')}
-# dispersión extra (gamma) por estadística: cuanto más chico, más variable
-FORMA = {'pts': 5.5, 'reb': 7.0, 'ast': 6.0}
-REGRESION = 0.55      # cuánto se cree de las diferencias entre equipos
-PESO_BAJAS = 0.22     # parte de los puntos del ausente que el equipo no recupera
-TOPE_BAJAS = 7.0      # máximo de puntos que se descuentan por bajas
-RUIDO = 10.3          # desvío del puntaje de cada equipo
 
+# ---- parámetros (calibrados con calibrar_sim.py) ----
+P = {
+    'forma': {'pts': 5.5, 'reb': 7.0, 'ast': 6.0},  # dispersión extra (gamma): más chico = más variable
+    'ruido_min': 3.2,        # desvío de los minutos de cada jugador
+    'regresion': 0.55,       # cuánto se cree de las diferencias entre equipos
+    'peso_bajas': 0.22,      # parte de los puntos del ausente que el equipo no recupera
+    'tope_bajas': 7.0,       # máximo de puntos que se descuentan por bajas
+    'ruido': 10.3,           # desvío del puntaje de cada equipo
+    'peso_mercado': 0.75,    # cuánto se le cree a la línea de DraftKings
+    'w_min': 0.8,            # peso de recencia para los minutos
+    'w_tasa': 0.94,          # peso de recencia para lo que hace por minuto
+    'escala': 1.0,           # corrección de sesgo de las medias de jugadores
+    'p_corte': 0.0,          # chance de que un jugador juegue mucho menos (faltas, lesión, decisión del DT)
+}
+_cal = os.path.join(RAIZ, 'herramientas', 'calibracion.json')
+MAPA = None   # corrección de probabilidades medida en el backtest
+if os.path.exists(_cal):
+    try:
+        with open(_cal, encoding='utf-8') as f:
+            _j = json.load(f)
+        _c = _j.get('parametros', {})
+        if _j.get('mapa') and not os.environ.get('SIM_SIN_MAPA'):
+            MAPA = (np.array([a for a, b in _j['mapa']]), np.array([b for a, b in _j['mapa']]))
+        for k, v in _c.items():
+            if k in P:
+                P[k] = v
+    except Exception:
+        pass
 
-PESO_MERCADO = 0.75   # cuánto se le cree a la línea de las casas (DraftKings vía ESPN)
 ESPN_A_NBA = {'WSH': 'WAS', 'UTAH': 'UTA', 'NO': 'NOP', 'GS': 'GSW', 'SA': 'SAS', 'NY': 'NYK', 'PHO': 'PHX'}
+
+
+JUEGOS_ESPN = []   # partidos que trae ESPN (sirve cuando el calendario de La Fija ya no tiene los de hoy)
 
 
 def mercado(hoy):
     """spread y total de DraftKings desde la API pública de ESPN. Si falla, no pasa nada."""
     out = {}
+    JUEGOS_ESPN.clear()
     try:
         ruta = os.environ.get('SIM_MERCADO')
         if ruta:
@@ -55,6 +83,14 @@ def mercado(hoy):
                     j['events'] += json.load(r).get('events', [])
         for e in j.get('events', []):
             c = e['competitions'][0]
+            try:
+                eq0 = {x['homeAway']: ESPN_A_NBA.get(x['team']['abbreviation'], x['team']['abbreviation']) for x in c['competitors']}
+                est = ((c.get('status') or {}).get('type') or {}).get('state', 'pre')
+                if e.get('date'):
+                    JUEGOS_ESPN.append({'utc': e['date'].replace(':00Z', ':00Z'), 'home': eq0['home'], 'away': eq0['away'],
+                                        'status': {'pre': 1, 'in': 2, 'post': 3}.get(est, 1)})
+            except Exception:
+                pass
             o = (c.get('odds') or [{}])[0]
             if o.get('spread') is None or o.get('overUnder') is None:
                 continue
@@ -72,29 +108,45 @@ def leer_js(ruta):
     return json.loads(t.split('=', 1)[1].strip().rstrip(';'))
 
 
-def peso_recencia(i):
-    # i = 0 el partido más reciente
-    return 0.94 ** i
-
-
 def posesiones(t):
     return t['fga'] + 0.44 * t['fta'] + t['tov'] - t['oreb']
 
 
-def main():
-    hoy = sys.argv[1] if len(sys.argv) > 1 else dt.datetime.now(AR).date().isoformat()
-    D = leer_js(os.path.join(RAIZ, 'data', 'datos.js'))
-    cols = D['cols']
-    temp = D['temporada']
-    logs = [dict(zip(cols, r)) for r in D['logs'] if r]
-    reg = [g for g in logs if g['type'] == 'REG' and g['date'] < hoy]
-    cur = [g for g in reg if g['season'] == temp]
-    prev = [g for g in reg if g['season'] != temp]
-    J = D['jugadores']
-    les = D.get('lesiones', {})
+class Contexto:
+    """Todo lo que se sabe antes del día `hoy` (para el día de hoy o para un backtest)."""
 
-    # ---------- totales por equipo y partido ----------
-    def totales(rows):
+    def __init__(self, logs, temp, hoy, J):
+        self.J = J
+        reg = [g for g in logs if g['type'] == 'REG' and g['date'] < hoy]
+        self.cur = [g for g in reg if g['season'] == temp]
+        prev = [g for g in reg if g['season'] != temp]
+        TC, TP = self._totales(self.cur), self._totales(prev)
+        self.porEq = {}
+        for t in TC:
+            self.porEq.setdefault(t['team'], []).append(t)
+        for v in self.porEq.values():
+            v.sort(key=lambda t: t['date'], reverse=True)
+        self.prevEq = {}
+        for t in TP:
+            self.prevEq.setdefault(t['team'], []).append(t)
+        self.lg_pace = float(np.mean([t['poss'] for t in TC])) if TC else 99.0
+        self.lg_rtg = float(np.mean([100 * t['pts'] / t['poss'] for t in TC])) if TC else 114.0
+        self.porJug = {}
+        for g in self.cur:
+            self.porJug.setdefault(g['pid'], []).append(g)
+        for v in self.porJug.values():
+            v.sort(key=lambda g: g['date'], reverse=True)
+        self.prevJug = {}
+        for g in prev:
+            if (g['min'] or 0) >= 6:
+                self.prevJug.setdefault(g['pid'], []).append(g)
+        self.porEqJug = {}
+        for g in self.cur:
+            self.porEqJug.setdefault((g['team'], g['gid']), []).append(g)
+        self._tasas = {}
+
+    @staticmethod
+    def _totales(rows):
         T = {}
         for g in rows:
             k = (g['gid'], g['team'])
@@ -102,35 +154,29 @@ def main():
                                  'home': g['home'], 'pts': 0, 'fga': 0, 'fta': 0, 'tov': 0, 'oreb': 0})
             for c in ('pts', 'fga', 'fta', 'tov', 'oreb'):
                 t[c] += g[c] or 0
+        out = []
         for (gid, team), t in T.items():
             o = T.get((gid, t['opp']))
-            t['opp_pts'] = o['pts'] if o else None
-            t['poss'] = (posesiones(t) + posesiones(o)) / 2 if o else posesiones(t)
-        return [t for t in T.values() if t['opp_pts'] is not None and t['poss'] > 60]
+            if not o:
+                continue
+            t['opp_pts'] = o['pts']
+            t['poss'] = (posesiones(t) + posesiones(o)) / 2
+            if t['poss'] > 60:
+                out.append(t)
+        return out
 
-    TC, TP = totales(cur), totales(prev)
-    porEq = {}
-    for t in TC:
-        porEq.setdefault(t['team'], []).append(t)
-    for v in porEq.values():
-        v.sort(key=lambda t: t['date'], reverse=True)
-    lg_pace = np.mean([t['poss'] for t in TC]) if TC else 99.0
-    lg_rtg = np.mean([100 * t['pts'] / t['poss'] for t in TC]) if TC else 114.0
-    prevEq = {}
-    for t in TP:
-        prevEq.setdefault(t['team'], []).append(t)
+    def rating(self, team):
+        gs = self.porEq.get(team, [])
+        w = [0.94 ** i for i in range(len(gs))]
+        lg_rtg, lg_pace = self.lg_rtg, self.lg_pace
 
-    def rating(team):
-        gs = porEq.get(team, [])
-        w = [peso_recencia(i) for i in range(len(gs))]
-        def wavg(f, arr, ww):
-            return sum(f(x) * p for x, p in zip(arr, ww)) / sum(ww) if arr else None
-        o = wavg(lambda t: 100 * t['pts'] / t['poss'], gs, w)
-        d = wavg(lambda t: 100 * t['opp_pts'] / t['poss'], gs, w)
-        p = wavg(lambda t: t['poss'], gs, w)
+        def wavg(f):
+            return sum(f(x) * p for x, p in zip(gs, w)) / sum(w) if gs else None
+        o = wavg(lambda t: 100 * t['pts'] / t['poss'])
+        d = wavg(lambda t: 100 * t['opp_pts'] / t['poss'])
+        p = wavg(lambda t: t['poss'])
         n = len(gs)
-        # con pocos partidos, mezclar con la liga (y la temporada pasada si hay)
-        pv = prevEq.get(team, [])
+        pv = self.prevEq.get(team, [])
         base_o = np.mean([100 * t['pts'] / t['poss'] for t in pv]) if pv else lg_rtg
         base_d = np.mean([100 * t['opp_pts'] / t['poss'] for t in pv]) if pv else lg_rtg
         base_p = np.mean([t['poss'] for t in pv]) if pv else lg_pace
@@ -138,17 +184,191 @@ def main():
         o = a * (o if o else lg_rtg) + (1 - a) * (0.5 * base_o + 0.5 * lg_rtg)
         d = a * (d if d else lg_rtg) + (1 - a) * (0.5 * base_d + 0.5 * lg_rtg)
         p = a * (p if p else lg_pace) + (1 - a) * base_p
-        # regresión a la media: los ratings de una muestra corta exageran las diferencias
-        o = lg_rtg + REGRESION * (o - lg_rtg)
-        d = lg_rtg + REGRESION * (d - lg_rtg)
+        o = lg_rtg + P['regresion'] * (o - lg_rtg)
+        d = lg_rtg + P['regresion'] * (d - lg_rtg)
         return o, d, p, n
 
-    # ---------- jugadores ----------
-    porJug = {}
-    for g in cur:
-        porJug.setdefault(g['pid'], []).append(g)
-    for v in porJug.values():
-        v.sort(key=lambda g: g['date'], reverse=True)
+    def plantel(self, team):
+        """jugadores que jugaron en los últimos 10 partidos del equipo"""
+        gs = self.porEq.get(team, [])[:10]
+        ult = {t['gid']: i for i, t in enumerate(gs)}
+        res = {}
+        for t in gs:
+            for g in self.porEqJug.get((team, t['gid']), []):
+                res.setdefault(g['pid'], []).append(g)
+        out = []
+        wm = P['w_min']
+        for pid, rows in res.items():
+            todos = self.porJug.get(pid, [])
+            if todos and todos[0]['team'] != team:
+                continue  # ya juega en otro equipo
+            jugados = [ult[g['gid']] for g in rows]
+            reciente = sum(1 for i in jugados if i < 5)
+            w = [wm ** ult[g['gid']] for g in rows]
+            mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / sum(w)
+            if reciente < 3:
+                wt = sum(wm ** i for i in range(len(gs)))
+                mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / wt
+            out.append({'pid': pid, 'min': mins, 'reciente': reciente, 'n': len(rows)})
+        return out
+
+    def tasas(self, pid):
+        if pid in self._tasas:
+            return self._tasas[pid]
+        rows = [g for g in self.porJug.get(pid, []) if (g['min'] or 0) >= 6]
+        w = [P['w_tasa'] ** i for i in range(len(rows))]
+        r = {}
+        mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) or 1
+        for s in STATS:
+            r[s] = sum((g[s] or 0) * p for g, p in zip(rows, w)) / mins
+        pv = self.prevJug.get(pid, [])
+        n = len(rows)
+        if pv and n < 15:
+            pm = sum(g['min'] for g in pv) or 1
+            a = n / 15.0
+            for s in STATS:
+                r[s] = a * r[s] + (1 - a) * sum(g[s] for g in pv) / pm
+        self._tasas[pid] = r
+        return r
+
+
+def simular_partido(ctx, H, A, mk, rng, n, fuera, duda, disponibles=None, muestras=0):
+    """Simula un partido. `disponibles` (backtest): {equipo: set(pids que jugaron)}.
+    Devuelve (dict para la web, muestras por jugador o None)."""
+    oH, dH, pH, nH = ctx.rating(H)
+    oA, dA, pA, nA = ctx.rating(A)
+    pace = pH * pA / ctx.lg_pace
+    info_eq, rost = {}, {}
+    for team in (H, A):
+        pl = ctx.plantel(team)
+        act, aus = [], []
+        for p in pl:
+            juega = (p['pid'] in disponibles[team]) if disponibles is not None else not fuera(p['pid'])
+            if not juega:
+                if p['reciente'] >= 2:
+                    aus.append(p)
+            elif p['n'] >= 2 and p['min'] >= 8:
+                act.append(p)
+        act.sort(key=lambda p: -p['min'])
+        act = act[:11]
+        min_aus = sum(p['min'] for p in aus)
+        tot = sum(p['min'] for p in act) or 1
+        for p in act:
+            p['min_hoy'] = min(40.0, p['min'] + min_aus * p['min'] / tot * 0.9)
+        s = sum(p['min_hoy'] for p in act) or 1
+        for p in act:
+            p['min_hoy'] = min(42.0, p['min_hoy'] * 240.0 / s)
+        pts_aus = sum(ctx.tasas(p['pid'])['pts'] * p['min'] for p in aus)
+        act.sort(key=lambda p: -p['min_hoy'])
+        for i, p in enumerate(act):
+            p['titular'] = i < 5
+            p['r'] = ctx.tasas(p['pid'])
+        rost[team] = act
+        nom = lambda pid: ctx.J.get(str(pid), {}).get('n', str(pid))
+        info_eq[team] = {'aus': [nom(p['pid']) for p in aus],
+                         'duda': [nom(p['pid']) for p in act if duda(p['pid'])], 'pts_aus': pts_aus}
+
+    def media(o, d_opp, home):
+        return pace * (o * d_opp / ctx.lg_rtg) / 100 + (1.4 if home else -1.4)
+    mH = media(oH, dA, True) - min(P['tope_bajas'], P['peso_bajas'] * info_eq[H]['pts_aus'])
+    mA = media(oA, dH, False) - min(P['tope_bajas'], P['peso_bajas'] * info_eq[A]['pts_aus'])
+    if mk:
+        pm = P['peso_mercado']
+        M = pm * (-mk['spread']) + (1 - pm) * (mH - mA)
+        T = pm * mk['total'] + (1 - pm) * (mH + mA)
+        mH, mA = (T + M) / 2, (T - M) / 2
+
+    ritmo = rng.normal(0, 0.045, n)
+    sH = np.round(mH * (1 + ritmo) + rng.normal(0, P['ruido'], n))
+    sA = np.round(mA * (1 + ritmo) + rng.normal(0, P['ruido'], n))
+    n_ot = np.zeros(n)
+    pend = sH == sA
+    while pend.any():
+        k = pend.sum()
+        sH[pend] += np.round(rng.normal(mH * 5 / 48, 3.2, k))
+        sA[pend] += np.round(rng.normal(mA * 5 / 48, 3.2, k))
+        n_ot[pend] += 1
+        pend = pend & (sH == sA)
+    marg = sH - sA
+
+    jug, mues = [], {}
+    for team, score, sign in ((H, sH, 1), (A, sA, -1)):
+        act = rost[team]
+        if not act:
+            continue
+        paliza = np.abs(marg * sign)
+        fac_tit = np.where(paliza >= 22, 0.78, np.where(paliza >= 15, 0.88, np.where(paliza >= 10, 0.96, 1.0)))
+        Pn = len(act)
+        MIN = np.zeros((n, Pn))
+        for j, p in enumerate(act):
+            base = p['min_hoy']
+            f = fac_tit if p['titular'] else (2 - fac_tit) * 0.5 + 0.5
+            mm = base * f + rng.normal(0, P['ruido_min'], n) + n_ot * 5 * (base / 48) * 1.1
+            if P['p_corte'] > 0:
+                corte = rng.random(n) < P['p_corte']
+                mm = np.where(corte, mm * rng.uniform(0.3, 0.7, n), mm)
+            MIN[:, j] = np.clip(mm, 0, 48 + 5 * n_ot)
+        lam = {}
+        for s in STATS:
+            rate = np.array([p['r'][s] for p in act])
+            L = MIN * rate
+            if s == 'pts':
+                tot = L.sum(axis=1, keepdims=True)
+                tot[tot == 0] = 1
+                L = L * (score[:, None] / tot)
+            else:
+                L = L * (1 + ritmo[:, None])
+            fs = P['forma'][s]
+            g = rng.gamma(fs, 1.0 / fs, (n, Pn))
+            lam[s] = rng.poisson(np.clip(L * g * P['escala'], 0, None))
+        for j, p in enumerate(act):
+            pid = p['pid']
+            info = ctx.J.get(str(pid), {})
+            vals = {s: lam[s][:, j] for s in STATS}
+            for k, comp in COMBOS.items():
+                vals[k] = sum(vals[s] for s in comp)
+            d = {'id': pid, 'n': info.get('n', str(pid)), 't': team, 'p': info.get('p', ''),
+                 'tit': bool(p['titular']), 'min': round(float(MIN[:, j].mean()), 1),
+                 'duda': bool(duda(pid)), 'm': {}, 'c': {}}
+            for k, v in vals.items():
+                d['m'][k] = round(float(v.mean()), 1)
+                mx = int(min(v.max(), np.percentile(v, 99.9) + 1))
+                cnt = np.bincount(np.clip(v, 0, mx).astype(int), minlength=mx + 1)
+                ge = cnt[::-1].cumsum()[::-1] / n
+                if MAPA is not None:
+                    ge = np.concatenate([[1.0], np.interp(ge[1:], MAPA[0], MAPA[1])])
+                d['c'][k] = [round(float(x) * 1000) for x in ge]
+            jug.append(d)
+            if muestras:
+                mues[pid] = {s: np.clip(vals[s][:muestras], 0, 255).astype(np.uint8) for s in STATS}
+    jug.sort(key=lambda d: -d['min'])
+
+    def pct(x):
+        return round(float(x.mean()) * 100, 1)
+    res = {'paliza_h': pct(marg >= 16), 'h7_15': pct((marg >= 7) & (marg <= 15)), 'cerrado': pct(np.abs(marg) <= 6),
+           'a7_15': pct((-marg >= 7) & (-marg <= 15)), 'paliza_a': pct(-marg >= 16), 'prorroga': pct(n_ot > 0)}
+    hist = np.bincount(np.clip(marg + 40, 0, 80).astype(int), minlength=81)
+    juego = {'home': H, 'away': A, 'mh': round(float(sH.mean()), 1), 'ma': round(float(sA.mean()), 1),
+             'gh': round(float((marg > 0).mean()) * 100, 1), 'spread': round(float(np.median(marg)), 1),
+             'total': round(float((sH + sA).mean()), 1), 'res': res,
+             'hist': [round(float(x) / n * 1000, 1) for x in hist], 'ritmo': round(pace, 1), 'nh': nH, 'na': nA,
+             'mercado': mk, 'aus': {H: info_eq[H]['aus'], A: info_eq[A]['aus']},
+             'duda': {H: info_eq[H]['duda'], A: info_eq[A]['duda']}, 'jug': jug}
+    if muestras:
+        # muestra conjunta (mismas simulaciones para todos): base64 de uint8, orden pts,reb,ast
+        juego['mues'] = {'n': int(min(muestras, n)),
+                         'j': {str(pid): base64.b64encode(np.concatenate([m['pts'], m['reb'], m['ast']]).tobytes()).decode()
+                               for pid, m in mues.items()}}
+    return juego
+
+
+def main():
+    hoy = sys.argv[1] if len(sys.argv) > 1 else dt.datetime.now(AR).date().isoformat()
+    D = leer_js(os.path.join(RAIZ, 'data', 'datos.js'))
+    logs = [dict(zip(D['cols'], r)) for r in D['logs'] if r]
+    J = D['jugadores']
+    les = D.get('lesiones', {})
+    ctx = Contexto(logs, D['temporada'], hoy, J)
 
     def fuera(pid):
         l = les.get(str(pid))
@@ -158,213 +378,33 @@ def main():
         l = les.get(str(pid))
         return bool(l) and l.get('s') not in (None, 'Out')
 
-    def plantel(team):
-        """jugadores que jugaron en los últimos 10 partidos del equipo"""
-        gs = porEq.get(team, [])[:10]
-        gids = {t['gid'] for t in gs}
-        ult = {t['gid']: i for i, t in enumerate(gs)}
-        res = {}
-        for g in cur:
-            if g['team'] == team and g['gid'] in gids:
-                res.setdefault(g['pid'], []).append(g)
-        out = []
-        for pid, rows in res.items():
-            rows.sort(key=lambda g: g['date'], reverse=True)
-            # equipo actual: el del último partido del jugador
-            todos = porJug.get(pid, [])
-            if todos and todos[0]['team'] != team:
-                continue
-            jugados = [ult[g['gid']] for g in rows]
-            reciente = sum(1 for i in jugados if i < 5)
-            w = [0.8 ** ult[g['gid']] for g in rows]  # minutos: pesa mucho lo último
-            mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / sum(w)
-            if reciente < 3:
-                # no es fijo en la rotación: contar los partidos que no jugó como 0
-                wt = sum(0.8 ** i for i in range(len(gs)))
-                mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / wt
-            out.append({'pid': pid, 'rows': rows, 'min': mins, 'reciente': reciente, 'n': len(rows)})
-        return out
-
-    def tasas(pid):
-        """por minuto, mezcla de temporada (ponderada) y temporada pasada"""
-        rows = [g for g in porJug.get(pid, []) if (g['min'] or 0) >= 6]
-        w = [peso_recencia(i) for i in range(len(rows))]
-        r = {}
-        mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) or 1
-        for s in STATS:
-            r[s] = sum((g[s] or 0) * p for g, p in zip(rows, w)) / mins
-        pv = [g for g in prev if g['pid'] == pid and (g['min'] or 0) >= 6]
-        n = len(rows)
-        if pv and n < 15:
-            pm = sum(g['min'] for g in pv) or 1
-            a = n / 15.0
-            for s in STATS:
-                r[s] = a * r[s] + (1 - a) * sum(g[s] for g in pv) / pm
-        return r
-
-    # ---------- partidos del día ----------
+    MER = mercado(hoy)
+    cal = list(D.get('calendario', []))
+    def jornada(u):
+        try:
+            return (dt.datetime.fromisoformat(u.replace('Z', '+00:00')).astimezone(AR) - dt.timedelta(hours=6)).date().isoformat()
+        except Exception:
+            return ''
+    vistos = {(c['away'], c['home'], jornada(c['utc'])) for c in cal}
+    cal += [g for g in JUEGOS_ESPN if (g['away'], g['home'], jornada(g['utc'])) not in vistos]
     partidos = []
-    for c in D.get('calendario', []):
+    for c in cal:
         try:
             t = dt.datetime.fromisoformat(c['utc'].replace('Z', '+00:00')).astimezone(AR)
         except Exception:
             continue
-        # la jornada NBA de hoy: de 06:00 de hoy a 05:59 de mañana (hora ARG)
-        j = (t - dt.timedelta(hours=6)).date().isoformat()
-        if j == hoy:
+        if (t - dt.timedelta(hours=6)).date().isoformat() == hoy:  # jornada NBA de hoy (hora ARG)
             partidos.append((t, c))
     partidos.sort(key=lambda x: x[0])
 
     rng = np.random.default_rng(SEMILLA)
-    MER = mercado(hoy)
     juegos = []
     for t, c in partidos:
         H, A = c['home'], c['away']
-        oH, dH, pH, nH = rating(H)
-        oA, dA, pA, nA = rating(A)
-        pace = pH * pA / lg_pace
-        info_eq = {}
-        rost = {}
-        for team, opp_d in ((H, dA), (A, dH)):
-            pl = plantel(team)
-            act, aus = [], []
-            for p in pl:
-                if fuera(p['pid']):
-                    if p['reciente'] >= 2:
-                        aus.append(p)
-                elif p['n'] >= 2 and p['min'] >= 8:
-                    act.append(p)
-            # rotación: los 11 con más minutos
-            act.sort(key=lambda p: -p['min'])
-            act = act[:11]
-            # minutos: los que no juegan se reparten entre los que juegan
-            min_aus = sum(p['min'] for p in aus)
-            tot = sum(p['min'] for p in act) or 1
-            for p in act:
-                extra = min_aus * p['min'] / tot
-                p['min_hoy'] = min(40.0, p['min'] + extra * 0.9)
-            # ajustar a 240 minutos
-            s = sum(p['min_hoy'] for p in act) or 1
-            f = 240.0 / s
-            for p in act:
-                p['min_hoy'] = min(42.0, p['min_hoy'] * f)
-            # impacto de bajas en la ofensiva: se recupera ~65% de lo que aportaba
-            pts_aus = 0
-            for p in aus:
-                rr = tasas(p['pid'])
-                pts_aus += rr['pts'] * p['min']
-            act.sort(key=lambda p: -p['min_hoy'])
-            for i, p in enumerate(act):
-                p['titular'] = i < 5
-                p['r'] = tasas(p['pid'])
-            rost[team] = act
-            info_eq[team] = {'aus': [J.get(str(p['pid']), {}).get('n', str(p['pid'])) for p in aus],
-                             'duda': [J.get(str(p['pid']), {}).get('n', str(p['pid'])) for p in act if duda(p['pid'])],
-                             'pts_aus': pts_aus}
-        # puntos esperados
-        def media(o, d_opp, home):
-            return pace * (o * d_opp / lg_rtg) / 100 + (1.4 if home else -1.4)
-        mH = media(oH, dA, True) - min(TOPE_BAJAS, PESO_BAJAS * info_eq[H]['pts_aus'])
-        mA = media(oA, dH, False) - min(TOPE_BAJAS, PESO_BAJAS * info_eq[A]['pts_aus'])
-        mk = MER.get((A, H))
-        if mk:
-            # mezclar con la línea de la casa: margen local = -spread del local
-            M = PESO_MERCADO * (-mk['spread']) + (1 - PESO_MERCADO) * (mH - mA)
-            T = PESO_MERCADO * mk['total'] + (1 - PESO_MERCADO) * (mH + mA)
-            mH, mA = (T + M) / 2, (T - M) / 2
-        # simulación: ritmo compartido + ruido de cada equipo
-        ritmo = rng.normal(0, 0.045, N)
-        sH = mH * (1 + ritmo) + rng.normal(0, RUIDO, N)
-        sA = mA * (1 + ritmo) + rng.normal(0, RUIDO, N)
-        sH, sA = np.round(sH), np.round(sA)
-        ot = sH == sA
-        n_ot = np.zeros(N)
-        # prórrogas: 5 minutos cada una
-        pend = ot.copy()
-        while pend.any():
-            k = pend.sum()
-            aH = np.round(rng.normal(mH * 5 / 48, 3.2, k))
-            aA = np.round(rng.normal(mA * 5 / 48, 3.2, k))
-            sH[pend] += aH
-            sA[pend] += aA
-            n_ot[pend] += 1
-            pend = pend & (sH == sA)
-        marg = sH - sA  # positivo = gana local
+        g = simular_partido(ctx, H, A, MER.get((A, H)), rng, N, fuera, duda, muestras=MUESTRAS)
+        g.update({'id': f'{hoy}|{A}@{H}', 'fecha': hoy, 'hora': t.strftime('%H:%M'), 'utc': c['utc'], 'status': c.get('status')})
+        juegos.append(g)
 
-        # ---------- jugadores ----------
-        jug = []
-        for team, score, sign in ((H, sH, 1), (A, sA, -1)):
-            act = rost[team]
-            if not act:
-                continue
-            m_eq = marg * sign  # margen a favor del equipo
-            paliza = np.abs(m_eq)
-            fac_tit = np.where(paliza >= 22, 0.78, np.where(paliza >= 15, 0.88, np.where(paliza >= 10, 0.96, 1.0)))
-            P = len(act)
-            MIN = np.zeros((N, P))
-            for j, p in enumerate(act):
-                base = p['min_hoy']
-                f = fac_tit if p['titular'] else (2 - fac_tit) * 0.5 + 0.5  # suplentes suben un poco
-                mm = base * f + rng.normal(0, 3.2, N)
-                mm = mm + n_ot * 5 * (base / 48) * 1.1
-                MIN[:, j] = np.clip(mm, 0, 48 + 5 * n_ot)
-            # puntos de cada jugador atados al marcador del equipo
-            lam = {}
-            for s in STATS:
-                rate = np.array([p['r'][s] for p in act])
-                L = MIN * rate
-                if s == 'pts':
-                    tot = L.sum(axis=1, keepdims=True)
-                    tot[tot == 0] = 1
-                    L = L * (score[:, None] / tot)
-                else:
-                    # rebotes y asistencias se mueven con el ritmo del partido
-                    L = L * (1 + ritmo[:, None])
-                g = rng.gamma(FORMA[s], 1.0 / FORMA[s], (N, P))
-                lam[s] = rng.poisson(np.clip(L * g, 0, None))
-            for j, p in enumerate(act):
-                pid = p['pid']
-                info = J.get(str(pid), {})
-                vals = {s: lam[s][:, j] for s in STATS}
-                for k, comp in COMBOS.items():
-                    vals[k] = sum(vals[s] for s in comp)
-                d = {'id': pid, 'n': info.get('n', str(pid)), 't': team, 'p': info.get('p', ''),
-                     'tit': bool(p['titular']), 'min': round(float(MIN[:, j].mean()), 1),
-                     'duda': duda(pid), 'm': {}, 'c': {}}
-                for k, v in vals.items():
-                    d['m'][k] = round(float(v.mean()), 1)
-                    mx = int(min(v.max(), np.percentile(v, 99.9) + 1))
-                    # c[k][x] = porcentaje de simulaciones con al menos x
-                    cnt = np.bincount(np.clip(v, 0, mx).astype(int), minlength=mx + 1)
-                    ge = cnt[::-1].cumsum()[::-1] / N
-                    d['c'][k] = [round(float(x) * 1000) for x in ge]  # en milésimas
-                jug.append(d)
-        jug.sort(key=lambda d: -d['min'])
-
-        # cómo termina
-        ganaH = float((marg > 0).mean())
-        def pct(x):
-            return round(float(x.mean()) * 100, 1)
-        res = {
-            'paliza_h': pct(marg >= 16), 'h7_15': pct((marg >= 7) & (marg <= 15)),
-            'cerrado': pct((np.abs(marg) <= 6)), 'a7_15': pct((-marg >= 7) & (-marg <= 15)),
-            'paliza_a': pct(-marg >= 16), 'prorroga': pct(n_ot > 0),
-        }
-        hist = np.bincount(np.clip(marg + 40, 0, 80).astype(int), minlength=81)
-        juegos.append({
-            'id': f'{hoy}|{A}@{H}', 'fecha': hoy, 'hora': t.strftime('%H:%M'), 'utc': c['utc'],
-            'home': H, 'away': A, 'status': c.get('status'),
-            'mh': round(float(sH.mean()), 1), 'ma': round(float(sA.mean()), 1),
-            'gh': round(ganaH * 100, 1), 'spread': round(float(np.median(marg)), 1),
-            'total': round(float((sH + sA).mean()), 1), 'res': res,
-            'hist': [round(float(x) / N * 1000, 1) for x in hist],
-            'ritmo': round(pace, 1), 'nh': nH, 'na': nA, 'mercado': mk,
-            'aus': {H: info_eq[H]['aus'], A: info_eq[A]['aus']},
-            'duda': {H: info_eq[H]['duda'], A: info_eq[A]['duda']},
-            'jug': jug,
-        })
-
-    # ---------- guardar (con los días anteriores para comparar después) ----------
     ruta = os.path.join(RAIZ, 'data', 'sim.js')
     viejos = []
     if os.path.exists(ruta):
@@ -374,21 +414,25 @@ def main():
             viejos = []
     limite = (dt.date.fromisoformat(hoy) - dt.timedelta(days=DIAS_GUARDADOS)).isoformat()
     ids = {g['id'] for g in juegos}
-    # un partido que ya empezó o terminó no se vuelve a simular: se conserva la previa
-    previa = {g['id']: g for g in viejos}
+    previa = {g['id']: g for g in viejos}   # un partido que ya empezó conserva la simulación de antes
     viejos = [g for g in viejos if g['fecha'] >= limite and g['id'] not in ids]
-    finales = []
-    for g in juegos:
-        v = previa.get(g['id'])
-        finales.append(g if not v or (g.get('status') or 1) <= 1 else v)
-    out = {'generado': dt.datetime.now(AR).strftime('%Y-%m-%d %H:%M'), 'n': N,
+    for g in viejos:
+        g.pop('mues', None)   # las muestras solo hacen falta para los partidos de hoy
+    finales = [g if (g.get('status') or 1) <= 1 or g['id'] not in previa else previa[g['id']] for g in juegos]
+    cal = {}
+    if os.path.exists(_cal):
+        try:
+            with open(_cal, encoding='utf-8') as f:
+                cal = json.load(f).get('resumen', {})
+        except Exception:
+            cal = {}
+    out = {'generado': dt.datetime.now(AR).strftime('%Y-%m-%d %H:%M'), 'n': N, 'calibracion': cal,
            'juegos': sorted(viejos + finales, key=lambda g: (g['fecha'], g['utc']))}
     with open(ruta, 'w', encoding='utf-8') as f:
         f.write('window.SIM=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';')
     print(f'Simulados {len(juegos)} partidos del {hoy} ({N} veces cada uno). Archivo: {os.path.getsize(ruta)//1024} KB')
     for g in juegos:
-        print(f"  {g['hora']} {g['away']} {g['ma']} @ {g['home']} {g['mh']}  gana local {g['gh']}%  total {g['total']}  "
-              f"paliza {g['res']['paliza_h']+g['res']['paliza_a']:.0f}%  cerrado {g['res']['cerrado']}%")
+        print(f"  {g['hora']} {g['away']} {g['ma']} @ {g['home']} {g['mh']}  gana local {g['gh']}%  total {g['total']}")
 
 
 if __name__ == '__main__':
