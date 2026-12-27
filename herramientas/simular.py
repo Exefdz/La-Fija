@@ -329,6 +329,8 @@ def simular_partido(ctx, H, A, mk, rng, n, fuera, duda, disponibles=None, muestr
                 vals[k] = sum(vals[s] for s in comp)
             d = {'id': pid, 'n': info.get('n', str(pid)), 't': team, 'p': info.get('p', ''),
                  'tit': bool(p['titular']), 'min': round(float(MIN[:, j].mean()), 1),
+                 'min_b': round(float(p['min']), 1),
+                 'b': {s: round(float(p['r'][s] * p['min']), 1) for s in STATS},
                  'duda': bool(duda(pid)), 'm': {}, 'c': {}}
             for k, v in vals.items():
                 d['m'][k] = round(float(v.mean()), 1)
@@ -370,13 +372,22 @@ def main():
     les = D.get('lesiones', {})
     ctx = Contexto(logs, D['temporada'], hoy, J)
 
+    dia_en = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][dt.date.fromisoformat(hoy).weekday()]
+
     def fuera(pid):
         l = les.get(str(pid))
-        return bool(l) and l.get('s') == 'Out'
+        if not l:
+            return False
+        if l.get('s') == 'Out':
+            return True
+        c = (l.get('c') or '').lower()
+        # "Day-To-Day" pero el parte dice que hoy no juega o que es dudoso
+        return ('doubtful' in c) or (f'ruled out for {dia_en.lower()}' in c) or (f"won't play in {dia_en.lower()}" in c) \
+            or (f'out for {dia_en.lower()}' in c and 'questionable' not in c)
 
     def duda(pid):
         l = les.get(str(pid))
-        return bool(l) and l.get('s') not in (None, 'Out')
+        return bool(l) and not fuera(pid)
 
     MER = mercado(hoy)
     cal = list(D.get('calendario', []))

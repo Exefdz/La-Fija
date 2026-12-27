@@ -25,6 +25,11 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
 a{color:inherit}
 .hidden{display:none!important}
+.smup{display:flex;gap:10px;align-items:center;border:1px solid var(--line2);border-radius:16px;padding:10px;background:var(--panel)}
+.smup img{width:78px;height:57px;object-fit:cover;object-position:top;border-radius:12px;background:var(--panel2);flex:none}
+.smupt{flex:1;min-width:0}.smupt small{color:var(--mut);font-size:11px}.smupt>small{display:block}
+.smupn{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--tx2);margin-top:3px}.smupn s{color:var(--mut)}
+.smupv{font-size:20px;font-weight:800;color:var(--green);text-align:right;line-height:1}.smupv small{display:block;font-size:10px;color:var(--mut)}
 .smstk{margin-top:10px;padding:10px 12px;background:var(--panel2);border-radius:12px;font-size:12px;color:var(--tx2)}
 .smalerta{background:var(--at);color:#92400e;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;margin:0 0 12px}
 .smpl{display:flex;align-items:center;gap:8px}.smpl img{width:44px;height:32px;object-fit:cover;object-position:top;border-radius:8px;background:var(--panel2);flex:none}
@@ -545,6 +550,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
       <div class="smdays" id="smDays"></div>
       <div class="smgames" id="smGames"></div>
     </div>
+    <div class="card pad" id="smUps" style="margin-top:20px"></div>
     <div class="card pad" id="smRank" style="margin-top:20px"></div>
     <div class="card pad" id="smTicket" style="margin-top:20px"></div>
     <div class="card pad" id="smGame" style="margin-top:20px"></div>
@@ -1717,7 +1723,7 @@ const $=q=>document.querySelector(q);
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const MK={pts:'Puntos',reb:'Rebotes',ast:'Asistencias',pra:'PRA',pr:'Puntos + Rebotes',pa:'Puntos + Asistencias',ra:'Asistencias + Rebotes'};
 const MKC={pts:'pts',reb:'reb',ast:'ast',pra:'PRA',pr:'P+R',pa:'P+A',ra:'A+R'};
-const NEGRA=['jaylen brown','wendell carter jr','fred vanvleet','christian braun'];
+const NEGRA=['jaylen brown','zaccharie risacher','wendell carter jr','fred vanvleet','christian braun'];
 const ST={dia:null,id:null,mk:'pts',q:'',lineas:{},ticket:[],rk:'bajas'};
 try{Object.assign(ST,JSON.parse(localStorage.getItem('lafijaSim')||'{}'));}catch(e){}
 if(!Array.isArray(ST.ticket)) ST.ticket=[];
@@ -1808,7 +1814,7 @@ function dias(){ return [...new Set((S.juegos||[]).map(g=>g.fecha))].sort(); }
 function hoyAR(){ return new Date(Date.now()-9*3600e3).toISOString().slice(0,10); }
 window.renderSim=function(){
   SKX=null;
-  if(!S||!S.juegos||!S.juegos.length){ $('#smGame').innerHTML='<div class="mut">Todavía no hay simulaciones. Se generan con cada actualización de datos.</div>'; ['#smPlayers','#smRank','#smTicket'].forEach(x=>$(x).innerHTML=''); return; }
+  if(!S||!S.juegos||!S.juegos.length){ $('#smGame').innerHTML='<div class="mut">Todavía no hay simulaciones. Se generan con cada actualización de datos.</div>'; ['#smPlayers','#smRank','#smTicket','#smUps'].forEach(x=>$(x).innerHTML=''); return; }
   const ds=dias(); if(!ST.dia||!ds.includes(ST.dia)) ST.dia=ds.includes(hoyAR())?hoyAR():ds[ds.length-1];
   const g0=S.generado||'', cal=S.calibracion||{};
   const sk=stake();
@@ -1819,6 +1825,7 @@ window.renderSim=function(){
   const js=S.juegos.filter(g=>g.fecha===ST.dia);
   if(!js.find(g=>g.id===ST.id)) ST.id=(js[0]||{}).id;
   $('#smGames').innerHTML=js.map(g=>`<button data-id="${esc(g.id)}" class="${g.id===ST.id?'on':''}">${g.away} @ ${g.home}<small>${g.hora} · ${g.home} gana ${Math.round(g.gh)}% · paliza ${Math.round(g.res.paliza_h+g.res.paliza_a)}%</small></button>`).join('');
+  pintarSuben(js);
   pintarRanking(js);
   pintarJuego(js.find(g=>g.id===ST.id));
   pintarTicket();
@@ -1845,7 +1852,9 @@ function pintarJuego(g){
     <div class="smbar">${bar}</div><div class="smleg">${leg}</div>
     <div style="font-size:13px;font-weight:700;margin-bottom:4px">Por cuánto termina</div>
     <svg viewBox="0 0 ${W} ${Hh+20}" style="width:100%;height:auto">${bars}${ticks}</svg>
-    <div class="smaus">${aus(A)}${dud(A)}<br>${aus(H)}${dud(H)}</div>`;
+    <div class="smaus">${aus(A)}${dud(A)}<br>${aus(H)}${dud(H)}</div>
+    ${(()=>{ const L=g.jug.map(j=>[j,sube(j)]).filter(([j,u])=>u&&u.dpra>=2&&j.min>=15).sort((a,b)=>b[1].dpra-a[1].dpra).slice(0,4);
+      return L.length?`<div style="font-size:13px;font-weight:700;margin:14px 0 6px">Los que más suben en este partido</div><div class="smrks">${L.map(([j,u])=>filaSube(g,j,u)).join('')}</div>`:''; })()}`;
   pintarJugadores(g);
 }
 function pintarJugadores(g){
@@ -1884,6 +1893,22 @@ function pintarJugadores(g){
       <th class="gm first">Chance</th><th class="gm">Cuota justa</th><th class="gm">Cuota Stake</th><th class="gm">Valor</th>
       <th class="gu first">Chance</th><th class="gu">Cuota justa</th><th class="gu">Cuota Stake</th><th class="gu">Valor</th><th>Real</th></tr></thead>
       <tbody>${filas||'<tr><td colspan="14" class="mut">Sin jugadores</td></tr>'}</tbody></table></div>`;
+}
+/* ---------- los que más suben con las bajas ---------- */
+function sube(j){ if(!j.b||j.min_b==null) return null; const bp=j.b.pts+j.b.reb+j.b.ast; return {dm:j.min-j.min_b, dpra:j.m.pra-bp, bp}; }
+function filaSube(g,j,u){ const opp=j.t===g.home?g.away:g.home;
+  return `<div class="smup"><img src="${foto(j.id)}" loading="lazy" onerror="this.style.visibility='hidden'">
+    <div class="smupt"><b>${esc(j.n)}</b><small>${j.t} vs ${opp} · ${g.hora}${j.duda?' · <span style="color:var(--amber)">en duda</span>':''}</small>
+    <div class="smupn"><span>Min <s>${j.min_b.toFixed(0)}</s> → <b>${j.min.toFixed(0)}</b></span><span>PRA <s>${u.bp.toFixed(1)}</s> → <b>${j.m.pra.toFixed(1)}</b></span></div>
+    <div class="smupn"><span>Pts <b>${j.m.pts.toFixed(1)}</b> <small>(${j.b.pts.toFixed(1)})</small></span><span>Reb <b>${j.m.reb.toFixed(1)}</b> <small>(${j.b.reb.toFixed(1)})</small></span><span>Ast <b>${j.m.ast.toFixed(1)}</b> <small>(${j.b.ast.toFixed(1)})</small></span></div></div>
+    <div class="smupv">+${u.dpra.toFixed(1)}<small>PRA</small></div></div>`; }
+function pintarSuben(js){
+  const el=$('#smUps'); const ahora=Date.now(), L=[];
+  js.forEach(g=>{ if(new Date(g.utc).getTime()<ahora-5*60e3) return; g.jug.forEach(j=>{ const u=sube(j); if(u&&u.dpra>=2.5&&j.min>=18&&!NEGRA.includes(norm(j.n))) L.push([g,j,u]); }); });
+  L.sort((a,b)=>b[2].dpra-a[2].dpra);
+  el.innerHTML=`<h3 style="margin:0 0 2px">📈 Los que más suben hoy por las bajas</h3>
+    <div class="smleyenda">Jugadores que hoy van a jugar más minutos y producir más de lo normal porque faltan compañeros. Tachado: lo que hacen normalmente. En negrita: lo que da el simulador para hoy. Son las líneas donde Stake suele quedarse atrás.</div>
+    <div class="smrks">${L.slice(0,15).map(([g,j,u])=>filaSube(g,j,u)).join('')||'<div class="mut">Hoy no hay cambios grandes de rol en los partidos que faltan.</div>'}</div>`;
 }
 /* ---------- ranking de valor del día ---------- */
 function pintarRanking(js){
