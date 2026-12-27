@@ -217,7 +217,8 @@ class Contexto:
                 else:
                     wt = sum(wm ** i for i in range(len(gs)))
                     mins = sum((g['min'] or 0) * p for g, p in zip(rows, w)) / wt
-            out.append({'pid': pid, 'min': mins, 'reciente': reciente, 'n': max(len(rows), 2 if vuelve else 0), 'vuelve': vuelve})
+            mx = max((g['min'] or 0) for g in rows) if rows else 0
+            out.append({'pid': pid, 'min': mins, 'reciente': reciente, 'n': max(len(rows), 2 if vuelve else 0), 'vuelve': vuelve, 'mx': mx})
         return out
 
     def tasas(self, pid):
@@ -281,9 +282,28 @@ def simular_partido(ctx, H, A, mk, rng, n, fuera, duda, disponibles=None, muestr
                 p['min_hoy'] += extra
         for p in act:
             p['min_hoy'] = min(40.0, p['min_hoy'])
-        s = sum(p['min_hoy'] for p in act) or 1
-        for p in act:
-            p['min_hoy'] = min(42.0, p['min_hoy'] * 240.0 / s)
+        # techo de cada uno: su máximo reciente + 4 (los técnicos reparten, no exprimen a uno solo)
+        techo = {id(p): (42.0 if p.get('vuelve') else max(p['min'], p['mx'] + 4.0)) for p in act}
+        for _ in range(12):
+            s = sum(p['min_hoy'] for p in act) or 1
+            libres = [p for p in act if p['min_hoy'] < min(42.0, techo[id(p)]) - 0.01]
+            if abs(s - 240.0) < 0.5:
+                break
+            if not libres:
+                if s < 240.0:   # todos topados: se aflojan un poco los techos
+                    for k in techo:
+                        techo[k] += 1.5
+                    continue
+                break
+            if s > 240.0:
+                for p in act:
+                    p['min_hoy'] *= 240.0 / s
+            else:
+                sl = sum(p['min_hoy'] for p in libres) or 1
+                for p in libres:
+                    p['min_hoy'] += (240.0 - s) * p['min_hoy'] / sl
+            for p in act:
+                p['min_hoy'] = min(p['min_hoy'], 42.0, techo[id(p)])
         pts_aus = sum(ctx.tasas(p['pid'])['pts'] * p['min'] for p in aus)
         act.sort(key=lambda p: -p['min_hoy'])
         for i, p in enumerate(act):
