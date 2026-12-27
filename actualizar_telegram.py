@@ -50,11 +50,12 @@ def interpretar(tx):
     """Devuelve (nombre, estado, dia) o None."""
     linea = tx.split('\n')[0]
     linea = re.sub(r'#', '', linea)
+    linea = re.sub(r'^\W*(?:[A-Z][a-z]+):\s+(?=[A-Z])', '', linea)   # "Splitter: Caleb Wilson ..." (lo dijo el técnico)
     m = re.match(r'^\W*([A-Z][\w\.\'\- ]+?)\s*\(([^)]*)\)\s*[-–:]\s*(.+)$', linea)
     if not m:
         return None
     nombre, resto = m.group(1).strip(), m.group(3).lower()
-    if re.search(r'off the (injury )?report|is available|upgraded to available|available to play|will play|cleared to play|will return|returns?\b|good to go|active', resto):
+    if re.search(r'off the (injury )?report|\bavailable\b|will play|cleared to play|will return|returns?\b|good to go|active', resto):
         est = 'juega'
     elif 'doubtful' in resto:
         est = 'doubtful'
