@@ -445,6 +445,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .smbar div{color:#0E1A2B}
 input[type=range]::-webkit-slider-thumb{background:var(--cancha)}
 input[type=range]::-moz-range-thumb{background:var(--cancha)}
+
+.tgbox{margin-top:12px}
+.tghead{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin-bottom:6px}.tghead b{font-family:var(--cond);font-size:19px}.tghead .mut{font-size:12px}
+.tglist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);max-height:260px;overflow:auto}
+.tglist li{display:flex;gap:10px;align-items:baseline;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.tglist time{font-family:var(--cond);font-weight:600;color:var(--mut);min-width:40px}
+.tgest{font-family:var(--cond);font-weight:700;font-size:13px;padding:1px 7px;border-radius:4px;flex:none}
+.tgo{background:var(--rt);color:var(--red)}.tgd{background:#FBE9DA;color:#B4531A}.tgq{background:var(--at);color:var(--amber)}.tgp,.tgj{background:var(--gt);color:var(--green)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:700px){.hero h1{font-size:64px}.smtabs button{font-size:16px;padding:8px 10px;flex:1 1 auto}}
 
@@ -594,6 +602,7 @@ input[type=range]::-moz-range-thumb{background:var(--cancha)}
 
   <!-- VISTA DIFERENCIAS -->
   <section id="v-noticias" class="hidden">
+    <div class="card pad tgbox" id="ntTG" style="margin-bottom:20px"></div>
     <div class="ntgrid">
       <div class="card"><div class="cmphead"><b>Formaciones</b><span class="seg" id="ntDia"></span><span class="mut" id="ntConf" style="margin-left:auto;font-size:12px"></span></div><div id="ntLineups" class="ntlu"></div></div>
       <div class="card"><div class="cmphead"><b>Noticias</b><input id="ntQ" placeholder="Buscar jugador o equipo..." style="margin-left:auto;max-width:220px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px"><span class="mut" id="ntGen" style="font-size:12px"></span></div><div id="ntNews"></div></div>
@@ -648,6 +657,7 @@ input[type=range]::-moz-range-thumb{background:var(--cancha)}
     <div class="card pad">
       <h2 style="margin:0 0 4px">Simulador</h2>
       <div class="mut" style="font-size:13px" id="smInfo">Cada partido, jugado miles de veces con sus bajas, sus minutos y su ritmo.</div>
+      <div class="tgbox" id="smTG"></div>
       <div class="seg smtabs" id="smTabs"><button data-t="partido">🏀 Partido</button><button data-t="suben">📈 Los que más suben</button><button data-t="ranking">🏆 Ranking de valor</button><button data-t="ticket">🎟️ Ticket <span id="smTkN"></span></button></div>
       <div class="smdays" id="smDays"></div>
       <div class="smgames" id="smGames"></div>
@@ -722,6 +732,7 @@ input[type=range]::-moz-range-thumb{background:var(--cancha)}
 <script src="data/roto.js"></script>
 <script src="data/lol.js"></script>
 <script src="data/sim.js"></script>
+<script src="data/telegram.js" onerror="window.TG=null"></script>
 <script>
 (function(){
 'use strict';
@@ -1609,6 +1620,7 @@ function initNoticias(){
   if(location.hash==='#noticias') showView('noticias');
 }
 function renderNoticias(){
+  pintarTG('#ntTG',25);
   if(!RT) return;
   const pj = n => { const p=pidN(n); return p ? `<span class="pj" data-pj="${p}">${escH(n)}</span>` : escH(n); };
   const juegos = (RT.lineups||{})[ns.dia] || [];
@@ -1914,7 +1926,20 @@ function agregar(l){ if(ST.ticket.some(x=>x.g===l.g&&x.pid==l.pid&&x.mk===l.mk&&
 /* ---------- vista ---------- */
 function dias(){ return [...new Set((S.juegos||[]).map(g=>g.fecha))].sort(); }
 function hoyAR(){ return new Date(Date.now()-9*3600e3).toISOString().slice(0,10); }
+
+/* ---------- último momento (canal de Telegram nba_injurynews) ---------- */
+function pintarTG(sel,max){
+  const el=document.querySelector(sel); if(!el) return;
+  const T=window.TG; if(!T||!T.avisos||!T.avisos.length){ el.innerHTML=''; el.style.display='none'; return; }
+  el.style.display='';
+  const EST={out:['Afuera','tgo'],doubtful:['Dudoso','tgd'],questionable:['En duda','tgq'],probable:['Probable','tgp'],juega:['Juega','tgj']};
+  const L=T.avisos.slice().sort((a,b)=>b.id-a.id).slice(0,max||10);
+  const hora=u=>{ try{ return new Date(u).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Argentina/Buenos_Aires'}); }catch(e){ return ''; } };
+  el.innerHTML=`<div class="tghead"><b>Último momento</b><span class="mut">del canal de Telegram ${esc(T.canal)} · el simulador ya los tiene en cuenta</span></div>
+   <ul class="tglist">${L.map(a=>{ const e=EST[a.est]; return `<li><time>${hora(a.utc)}</time>${e?`<span class="tgest ${e[1]}">${e[0]}</span>`:''}<span>${esc((a.txt||'').replace(/^[^A-Za-z]+/,''))}</span></li>`; }).join('')}</ul>`;
+}
 window.renderSim=function(){
+  pintarTG('#smTG',8);
   SKX=null;
   if(!S||!S.juegos||!S.juegos.length){ $('#smGame').innerHTML='<div class="mut">Todavía no hay simulaciones. Se generan con cada actualización de datos.</div>'; ['#smPlayers','#smRank','#smTicket','#smUps'].forEach(x=>$(x).innerHTML=''); return; }
   const ds=dias(); if(!ST.dia||!ds.includes(ST.dia)) ST.dia=ds.includes(hoyAR())?hoyAR():ds[ds.length-1];

@@ -420,6 +420,31 @@ def main():
 
     dia_en = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][dt.date.fromisoformat(hoy).weekday()]
 
+    # avisos de último momento del canal de Telegram: pisan al parte oficial (llegan antes)
+    les = dict(les)
+    try:
+        tg = leer_js(os.path.join(RAIZ, 'data', 'telegram.js'))
+        corte = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=30)
+        for a in sorted(tg.get('avisos', []), key=lambda a: a['id']):
+            if not a.get('pid') or not a.get('est'):
+                continue
+            if a.get('dia') and a['dia'] != dia_en.lower():
+                continue
+            if dt.datetime.fromisoformat(a['utc']) < corte:
+                continue
+            pid = str(a['pid'])
+            if a['est'] == 'juega' or a['est'] == 'probable':
+                les.pop(pid, None)
+            elif a['est'] in ('out', 'doubtful'):
+                les[pid] = {'s': 'Out', 'c': a['txt'] + ' [Telegram]'}
+            else:
+                les[pid] = {'s': 'Day-To-Day', 'c': a['txt'] + ' [Telegram]'}
+        print('Telegram aplicado:', sum(1 for v in les.values() if '[Telegram]' in (v.get('c') or '')), 'jugadores')
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        print('Telegram no aplicado:', e)
+
     def fuera(pid):
         l = les.get(str(pid))
         if not l:
