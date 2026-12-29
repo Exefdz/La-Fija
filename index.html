@@ -523,6 +523,7 @@ input[type=range]::-moz-range-thumb{background:var(--cancha)}
             <span><i style="background:repeating-linear-gradient(45deg,#94a3b8 0 2px,transparent 2px 4px);border:1px solid #94a3b8"></i>Pretemporada</span>
             <span><i style="background:#dbe2ec"></i>Minutos jugados (franja de abajo)</span>
             <span id="legPot" style="display:none"><i style="background:rgba(148,163,184,.10);border:1.5px solid #94a3b8"></i><b id="legPotT" style="font-weight:600"></b></span>
+            <span id="legSeg" style="display:none"><i style="background:linear-gradient(90deg,#047857 0 33%,#10b981 33% 66%,#6ee7b7 66%)"></i><b id="legSegT" style="font-weight:600"></b></span>
           </div>
           <div class="sumrow" id="sum"></div>
         </div>
@@ -809,6 +810,9 @@ const STATS = [
   {k:'min',l:'MIN',d:27.5}
 ];
 const SBY = Object.fromEntries(STATS.map(s=>[s.k,s]));
+const SEGC={o:{PTS:'#047857',REB:'#10b981',AST:'#6ee7b7',STL:'#047857',BLK:'#10b981'},u:{PTS:'#c53030',REB:'#ef6461',AST:'#fca5a5',STL:'#c53030',BLK:'#ef6461'},n:{PTS:'#64748b',REB:'#94a3b8',AST:'#cbd5e1',STL:'#64748b',BLK:'#94a3b8'}};
+const partes=(g,k)=>({pra:[['PTS',g.pts],['REB',g.reb],['AST',g.ast]],pr:[['PTS',g.pts],['REB',g.reb]],pa:[['PTS',g.pts],['AST',g.ast]],ra:[['REB',g.reb],['AST',g.ast]],sb:[['STL',g.stl],['BLK',g.blk]]})[k]||null;
+
 const val = (g,k) => SBY[k].f ? SBY[k].f(g) : g[k];
 
 /* ---------- estado ---------- */
@@ -1014,8 +1018,13 @@ async function tarjeta(){
   { const ly=gy+gh-gh*st.line/mx; x.strokeStyle='rgba(255,255,255,.75)'; x.lineWidth=3; x.setLineDash([12,8]); x.beginPath(); x.moveTo(gx,ly); x.lineTo(gx+gw,ly); x.stroke(); x.setLineDash([]); }
   const bw=Math.min(52,(gw/(n||1))*0.62), step=gw/(n||1);
   games.forEach((g,i)=>{ const val_=v[i], hgt=gh*val_/mx, X=gx+step*i+(step-bw)/2, Y=gy+gh-hgt, hit=hitOf(val_,st.line,st.dir);
-    x.fillStyle=hit==='o'?OK:hit==='u'?BAD:'#8FA0B6'; rr(X,Math.min(Y,gy+gh-4),bw,Math.max(hgt,4),6); x.fill();
-    x.fillStyle='#fff'; x.font=F(700,24,'c'); x.textAlign='center'; x.fillText(String(val_),X+bw/2,Y-10);
+    const pz=partes(g,st.stat);
+    if(pz&&val_>0){ const pal=SEGC[hit]||SEGC.n; x.save(); rr(X,Y,bw,hgt,6); x.clip(); let acc=0;
+      pz.forEach(([lb,pv])=>{ if(pv<=0) return; const h1=gh*pv/mx, Y1=gy+gh-gh*(acc+pv)/mx; acc+=pv; x.fillStyle=pal[lb]; x.fillRect(X,Y1,bw,h1);
+        if(h1>=26){ x.fillStyle=lb==='AST'?'#0b3b2e':'#fff'; x.font=F(800,19,'c'); x.textAlign='center'; x.fillText(String(pv),X+bw/2,Y1+h1/2+7); } });
+      x.restore(); }
+    else { x.fillStyle=hit==='o'?OK:hit==='u'?BAD:'#8FA0B6'; rr(X,Math.min(Y,gy+gh-4),bw,Math.max(hgt,4),6); x.fill(); }
+    x.fillStyle=pz?(hit==='o'?OK:hit==='u'?BAD:'#fff'):'#fff'; x.font=F(800,24,'c'); x.textAlign='center'; x.fillText(String(val_),X+bw/2,Y-10);
     x.fillStyle=MUT; x.font=F(600,19,'c'); x.fillText((g.home?'vs ':'@ ')+(g.opp||''),X+bw/2,gy+gh+30);
     x.font=F(500,16); x.fillText((g.date||'').slice(8,10)+'/'+(g.date||'').slice(5,7),X+bw/2,gy+gh+52); });
   // simulador + Stake
@@ -1152,6 +1161,7 @@ function drawChart(games){
   const pots = games.map(g=>tI<0?null:trkOf(g,tI));
   { const lp=document.getElementById('legPot'); if(lp){ const hay=pots.some(x=>x!=null); lp.style.display=hay?'':'none';
     document.getElementById('legPotT').textContent = tI===1?'Rebotes disputables (lo que pudo agarrar)':'Asistencias potenciales (si metían los tiros)'; } }
+  { const ls=document.getElementById('legSeg'); if(ls){ const pz=partes({},k); ls.style.display=pz?'':'none'; if(pz) document.getElementById('legSegT').textContent='Dentro de la barra: '+pz.map(a=>a[0]).join(' + ')+' (de abajo hacia arriba)'; } }
   const vmax = Math.max(...vals, ...pots.filter(x=>x!=null), st.line, 1)*1.15;
   const y = v => top + chartH - (v/vmax)*chartH;
   const bw = Math.min(46, ((W-padL-padR)/n)*0.68);
@@ -1174,9 +1184,18 @@ function drawChart(games){
       <rect x="${x(i)-bw/2-4}" y="${top}" width="${bw+8}" height="${H-top}" fill="transparent"/>
       ${pots[i]!=null&&pots[i]>v?`<rect x="${x(i)-bw/2+.75}" y="${y(pots[i])}" width="${bw-1.5}" height="${top+chartH-y(pots[i])}" rx="8" fill="rgba(148,163,184,.10)" stroke="#94a3b8" stroke-width="1.5"/>
       <text x="${x(i)}" y="${y(pots[i])-6}" fill="#475569" font-size="12" font-weight="800" text-anchor="middle">${pots[i]}</text>`:''}
-      <rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="${col}" opacity="${g.type==='PRE'?.7:1}"/>
+      ${(()=>{ const pr_=partes(g,k);
+        if(!pr_||v<=0) return `<rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="${col}" opacity="${g.type==='PRE'?.7:1}"/>
       ${g.type==='PRE'?`<rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8" fill="url(#hatch)"/>`:''}
-      <text x="${x(i)}" y="${bh>22?top+chartH-8:top+chartH-bh-6}" fill="${bh>22?'#ffffff':'#0f172a'}" font-size="12" font-weight="800" text-anchor="middle">${v}</text>
+      <text x="${x(i)}" y="${bh>22?top+chartH-8:top+chartH-bh-6}" fill="${bh>22?'#ffffff':'#0f172a'}" font-size="12" font-weight="800" text-anchor="middle">${v}</text>`;
+        const pal=SEGC[h]||SEGC.n; let acc=0, seg='';
+        pr_.forEach(([lb,pv],j)=>{ if(pv<=0) return; const y1=y(acc+pv), y0=y(acc), hh=y0-y1; acc+=pv;
+          seg+=`<rect x="${x(i)-bw/2}" y="${y1}" width="${bw}" height="${hh}" fill="${pal[lb]}"/>`+
+            (hh>=17?`<text x="${x(i)}" y="${y1+hh/2+4}" fill="${lb==='AST'?'#0b3b2e':'#ffffff'}" font-size="11" font-weight="800" text-anchor="middle">${pv}</text>`:'')+
+            (hh>=32&&bw>=30?`<text x="${x(i)}" y="${y1+hh/2+16}" fill="${lb==='AST'?'rgba(11,59,46,.7)':'rgba(255,255,255,.8)'}" font-size="8.5" font-weight="700" text-anchor="middle">${lb}</text>`:''); });
+        return `<clipPath id="cb${i}"><rect x="${x(i)-bw/2}" y="${top+chartH-bh}" width="${bw}" height="${bh}" rx="8"/></clipPath>
+      <g clip-path="url(#cb${i})" opacity="${g.type==='PRE'?.7:1}">${seg}</g>
+      <text x="${x(i)}" y="${top+chartH-bh-6}" fill="${h==='o'?'#059669':h==='u'?'#e5484d':'#0f172a'}" font-size="13" font-weight="800" text-anchor="middle">${v}</text>`; })()}
       <text x="${x(i)}" y="${labY+16}" fill="#94a3b8" font-size="10.5" font-weight="600" text-anchor="middle">${dfmt(g.date)}</text>
       <text x="${x(i)}" y="${labY+30}" fill="${g.type==='PRE'?'#94a3b8':'#334155'}" font-size="10.5" font-weight="700" text-anchor="middle">${g.type==='PRE'?'PRE ':''}${g.home?'':'@'}${g.opp}</text>
       <rect x="${x(i)-bw/2}" y="${minTop+minH-(g.min/maxMin)*minH}" width="${bw}" height="${(g.min/maxMin)*minH}" rx="5" fill="#dbe2ec"/>
