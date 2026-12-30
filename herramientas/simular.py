@@ -389,6 +389,7 @@ def simular_partido(ctx, H, A, mk, rng, n, fuera, duda, disponibles=None, muestr
             jug.append(d)
             if muestras:
                 mues[pid] = {s: np.clip(vals[s][:muestras], 0, 255).astype(np.uint8) for s in STATS}
+                mues[pid]['min'] = np.clip(np.round(MIN[:muestras, j]), 0, 255).astype(np.uint8)
     jug.sort(key=lambda d: -d['min'])
 
     def pct(x):
@@ -405,8 +406,12 @@ def simular_partido(ctx, H, A, mk, rng, n, fuera, duda, disponibles=None, muestr
     if muestras:
         # muestra conjunta (mismas simulaciones para todos): base64 de uint8, orden pts,reb,ast
         juego['mues'] = {'n': int(min(muestras, n)),
-                         'j': {str(pid): base64.b64encode(np.concatenate([m['pts'], m['reb'], m['ast']]).tobytes()).decode()
-                               for pid, m in mues.items()}}
+                         'j': {str(pid): base64.b64encode(np.concatenate([m['pts'], m['reb'], m['ast'], m['min']]).tobytes()).decode()
+                               for pid, m in mues.items()},
+                         # marcador de cada simulación (mismo orden), para la vista de cancha
+                         'sh': base64.b64encode(np.clip(sH[:muestras], 0, 255).astype(np.uint8).tobytes()).decode(),
+                         'sa': base64.b64encode(np.clip(sA[:muestras], 0, 255).astype(np.uint8).tobytes()).decode(),
+                         'ot': base64.b64encode(np.clip(n_ot[:muestras], 0, 255).astype(np.uint8).tobytes()).decode()}
     return juego
 
 
